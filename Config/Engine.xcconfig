@@ -1,0 +1,7 @@
+// The wrangled release inside the app. Scripts/fetch-engine.sh reads this file too.
+WRANGLED_VERSION = 0.3.3
+
+// The archive on that release (any format that tar reads, with wrangled in it), and its SHA-256.
+// Fill these in once wrangle publishes binaries.
+WRANGLED_ASSET =
+WRANGLED_SHA256 =

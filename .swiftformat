@@ -1,0 +1,4 @@
+# Names from the generated WrangleAPI package
+--preserve-acronyms jobId,taskId
+
+--exclude Vendor,build,Packages/Features/.build

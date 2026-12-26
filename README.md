@@ -37,7 +37,7 @@ The app includes the official `wrangled` binary. `Config/Engine.xcconfig` says w
 Scripts/fetch-engine.sh   # downloads and checks it, into Vendor/bin
 ```
 
-wrangle doesn't publish binaries yet, so `WRANGLED_ASSET` and `WRANGLED_SHA256` are still empty in that file. Until then:
+Run it once after cloning, and again when that file names another release. Without it:
 
 - A Debug build uses the `wrangled` that `cargo install wrangle` installed, or the one in the environment variable `WRANGLED_PATH`.
 - A Release build fails, so an app without an engine can't be shipped by accident.

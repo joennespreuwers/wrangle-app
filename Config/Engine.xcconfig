@@ -1,7 +1,7 @@
 // The wrangled release inside the app. Scripts/fetch-engine.sh reads this file too.
-WRANGLED_VERSION = 0.3.3
+WRANGLED_VERSION = 0.4.0
 
 // The archive on that release (any format that tar reads, with wrangled in it), and its SHA-256.
-// Fill these in once wrangle publishes binaries.
-WRANGLED_ASSET =
-WRANGLED_SHA256 =
+// Both are in SHA256SUMS on the release page.
+WRANGLED_ASSET = wrangle-v0.4.0-universal-apple-darwin.tar.gz
+WRANGLED_SHA256 = f465e27e233d6970037fc49ae5e2a640758aeb5122c49c0ce2f347fb446732f2

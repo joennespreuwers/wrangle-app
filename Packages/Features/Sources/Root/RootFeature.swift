@@ -29,6 +29,11 @@ public struct RootFeature: Identifiable, Hashable, Sendable {
             .id(id)
     }
 
+    @MainActor
+    public func makeSettingsView() -> some View {
+        SettingsView(settings: model.settings)
+    }
+
     // MARK: - Hashable
 
     public static func == (lhs: Self, rhs: Self) -> Bool {

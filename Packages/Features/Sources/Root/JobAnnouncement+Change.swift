@@ -10,7 +10,12 @@ extension JobAnnouncement {
 
         let details: (title: String, message: String)? = switch new.state {
         case .finished where new.isSafeToFormat:
-            ("\(new.title) is safe to format", "Every copy is verified, on separate drives.")
+            ("\(new.title) is safe to format", new.verdict?.countedCopies == 1
+                ? "There’s one verified copy."
+                : "Every copy is verified, on separate drives.")
+
+        case .finished where new.isFolderCopied:
+            ("\(new.title) is copied and verified", "That’s one folder. Don’t format the card yet.")
 
         case .finished:
             ("\(new.title) isn’t safe to format", new.verdict?.reasons.first?.engineMessage ?? "See the report.")

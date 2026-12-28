@@ -40,6 +40,8 @@ struct VerdictBanner: View {
     private var symbol: String {
         if job.isSafeToFormat {
             "checkmark.shield.fill"
+        } else if job.isFolderCopied {
+            "checkmark.circle.fill"
         } else if job.isActive {
             "hourglass"
         } else {
@@ -50,6 +52,8 @@ struct VerdictBanner: View {
     private var title: LocalizedStringKey {
         if job.isSafeToFormat {
             "Safe to Format"
+        } else if job.isFolderCopied {
+            "Folder Copied"
         } else if job.isActive {
             "Don’t Remove the Card"
         } else {
@@ -65,7 +69,7 @@ struct VerdictBanner: View {
                 green: 0.45,
                 blue: 0.22
             )
-        } else if job.isActive {
+        } else if job.isActive || job.isFolderCopied {
             Color(
                 red: 0.16,
                 green: 0.33,
@@ -85,9 +89,13 @@ struct VerdictBanner: View {
             return ["The offload is still going. It continues when you quit the app."]
         }
 
-        if job.isSafeToFormat, let verdict = job.verdict {
+        if job.isSafeToFormat || job.isFolderCopied, let verdict = job.verdict {
             let person = verdict.unknownDevicesSignOff ?? "someone"
-            return ["\(verdict.countedCopies) verified copies with MHL, on separate drives."]
+            let copies = verdict.countedCopies == 1
+                ? "1 verified copy with MHL. It’s the only one: this offload didn’t need a second drive."
+                : "\(verdict.countedCopies) verified copies with MHL, on separate drives."
+            let rest = "This is one folder. It says nothing about the rest of the card, so don’t format the card yet."
+            return [copies] + (job.isFolderCopied ? [rest] : [])
                 + verdict.countedOnSignOff.map({ "\($0) has no identity. It counts because \(person) signed off." })
         }
 

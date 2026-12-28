@@ -21,6 +21,9 @@ public struct JobBadge: View {
         if job.isSafeToFormat {
             return "checkmark.shield.fill"
         }
+        if job.isFolderCopied {
+            return "checkmark.circle.fill"
+        }
 
         return switch job.state {
         case .preparing, .running, .pausing:
@@ -41,6 +44,9 @@ public struct JobBadge: View {
         if job.isSafeToFormat {
             return .green
         }
+        if job.isFolderCopied {
+            return .accentColor
+        }
 
         return switch job.state {
         case .preparing, .running, .pausing:
@@ -60,6 +66,8 @@ public struct JobBadge: View {
     private var label: String {
         if job.isSafeToFormat {
             "Safe to format"
+        } else if job.isFolderCopied {
+            "Folder copied and verified"
         } else if job.state == .finished {
             "Not safe to format"
         } else {

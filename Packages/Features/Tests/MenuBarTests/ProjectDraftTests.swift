@@ -21,7 +21,7 @@ struct ProjectDraftTests {
         """)
         #expect(rows.last?.path == "/Volumes/T7/2026/Client work/WKDAY/2026-12-26 Launch/export")
 
-        let request = draft.request(source: "/Volumes/A004", drives: [Drive].mocks.suffix(2))
+        let request = draft.request(source: "/Volumes/A004", drives: [Drive].mocks.suffix(2), copies: nil)
         #expect(request?.destinations == [.path("/Volumes/SHUTTLE_1"), .path("/Volumes/RAID_01")])
         #expect(request?.path == "2026/Client work/WKDAY/2026-12-26 Launch/rushes/FX3")
         #expect(request?.cardName == "A004")
@@ -30,12 +30,68 @@ struct ProjectDraftTests {
 
     @Test
     func everyShootDayCanHaveItsOwnFolder() throws {
-        var draft = try makeDraft(place: .folder("WKDAY/Launch", hasRushesFolder: true))
+        var draft = try makeDraft(place: .project(Project(folder: "WKDAY/Launch")))
         draft.hasSeveralDays = true
 
         #expect(draft.folders == ["WKDAY", "Launch", "rushes", "2026-12-26", "FX3"])
         #expect(draft.tree(on: "/Volumes/T7").first?.name == "Launch")
         #expect(draft.otherFolders.isEmpty)
+    }
+
+    @Test
+    func aRecorderAddsItsNewestFolderToTheAudio() throws {
+        let today = CardFolder(path: "/Volumes/A004/Deity_20261228", files: 5)
+        let earlier = CardFolder(path: "/Volumes/A004/Deity_20261216", files: 9)
+        let recorder = CardContents(
+            clips: 0,
+            photos: 0,
+            recordings: 14,
+            folders: [today, earlier]
+        )
+        let drive = [Drive].mocks[1]
+        var draft = ProjectDraft(
+            place: .project(Project(folder: "Launch")),
+            drive: drive,
+            contents: recorder,
+            label: "TX Boom"
+        )
+
+        var request = draft.request(source: drive.mount, drives: [Drive].mocks.suffix(1), copies: nil)
+        #expect(request?.source == today.path)
+        #expect(request?.path == "Launch/audio/TX Boom")
+        #expect(request?.cardName == "Deity_20261228")
+
+        draft.choose(nil, on: drive, contents: recorder)
+        request = draft.request(source: drive.mount, drives: [Drive].mocks.suffix(1), copies: nil)
+        #expect(request?.source == "/Volumes/A004")
+        #expect(request?.cardName == "A004")
+
+        draft.cardName = "Boom day 1"
+        draft.choose(earlier, on: drive, contents: recorder)
+        #expect(draft.cardName == "Boom day 1")
+    }
+
+    @Test
+    func aNumberIsOnlyForTheFolderThatWasTaken() throws {
+        var draft = try makeDraft(place: .project(Project(folder: "Launch")))
+        #expect(!draft.isNumbered)
+        draft.addNumber()
+        #expect(draft.isNumbered)
+        let drives = [Drive].mocks.suffix(1).map(\.self)
+        #expect(draft.request(source: "/Volumes/A004", drives: drives, copies: nil)?.existing == .suffix)
+
+        draft.cardName = "A005"
+
+        #expect(!draft.isNumbered)
+        #expect(draft.request(source: "/Volumes/A004", drives: drives, copies: nil)?.existing == nil)
+    }
+
+    @Test
+    func onlyFoldersInTheProjectAreInIt() {
+        let project = Project(folder: "2026/Launch")
+        #expect(project.path(of: "/Volumes/T7/2026/Launch/rushes/A001") == ["rushes", "A001"])
+        #expect(project.path(of: "/Volumes/T7/2026/Launch 2/rushes/A001") == nil)
+        #expect(project.path(of: "/Volumes/T7/old/2026/Launch/rushes/A001") == nil)
     }
 
     @Test

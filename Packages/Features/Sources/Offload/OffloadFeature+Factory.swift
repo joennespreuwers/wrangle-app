@@ -5,15 +5,18 @@ public extension OffloadFeature {
         private let jobStore: JobStore
         private let driveStore: DriveStore
         private let presetStore: PresetStore
+        private let settings: DriveSettings
 
         public init(
             jobStore: JobStore,
             driveStore: DriveStore,
-            presetStore: PresetStore
+            presetStore: PresetStore,
+            settings: DriveSettings
         ) {
             self.jobStore = jobStore
             self.driveStore = driveStore
             self.presetStore = presetStore
+            self.settings = settings
         }
 
         /// - Parameter onStart: An offload has started. The form is ready for the next card.
@@ -24,6 +27,7 @@ public extension OffloadFeature {
                     jobStore: jobStore,
                     driveStore: driveStore,
                     presetStore: presetStore,
+                    settings: settings,
                     onStart: onStart
                 )
             )

@@ -78,6 +78,27 @@ struct JobTests {
         #expect(job.verdict == nil)
     }
 
+    @Test(arguments: [
+        ("/Volumes/A001", true),
+        ("/Volumes/A001/", true),
+        ("/Volumes/RECORDER/Deity_20261228", false)
+    ])
+    func aFolderOnACardNeverMakesItSafe(source: String, isWholeCard: Bool) {
+        var job = Job(id: "a")
+        job.update(with: JobInfo(
+            jobId: "a",
+            source: source,
+            state: .running,
+            createdUnix: 0
+        ))
+        job.apply(.cardSafe(EventCardSafe(jobId: "a", verdict: .passed)))
+        #expect(!job.isSafeToFormat && !job.isFolderCopied)
+        job.apply(.jobFinished(EventJobFinished(jobId: "a", state: .finished, outcome: .verified, exitCode: 0)))
+
+        #expect(job.isSafeToFormat == isWholeCard)
+        #expect(job.isFolderCopied == !isWholeCard)
+    }
+
     @Test
     func theReportOfAnEarlierRunGivesNoVerdictForARunningJob() throws {
         var detail = try #require(try Recording(named: "clean").detail)

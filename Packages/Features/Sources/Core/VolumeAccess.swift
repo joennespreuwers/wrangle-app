@@ -1,7 +1,9 @@
 /// Looks at drives, and does the few things to them that aren't the daemon's work.
 public protocol VolumeAccess: Sendable {
-    /// `nil` when the volume doesn't look like a camera card. Never writes to it.
-    func cardContents(of mount: String) async -> CardContents?
+    /// `nil` when the volume doesn't look like a camera card or recorder. Never writes to it.
+    ///
+    /// - Parameter isKnownCard: The user says that it is one, whatever it looks like.
+    func cardContents(of mount: String, isKnownCard: Bool) async -> CardContents?
     /// The ones that are there already.
     func existingFolders(among paths: [String]) async -> Set<String>
     func createFolder(_ path: String) async throws

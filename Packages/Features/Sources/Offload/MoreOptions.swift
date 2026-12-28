@@ -54,7 +54,7 @@ struct MoreOptions: View {
 
     private var copiesPicker: some View {
         Picker("Copies needed", selection: $model.draft.copies) {
-            Text(model.preset?.copies == nil ? "Default (2)" : "From preset")
+            Text(model.preset?.copies == nil ? "Default (\(model.defaultCopies))" : "From preset")
                 .tag(Int?.none)
 
             Divider()

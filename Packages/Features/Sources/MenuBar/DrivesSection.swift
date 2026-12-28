@@ -76,7 +76,7 @@ private extension DriveRole {
     var title: String {
         switch self {
         case .card:
-            "Camera card"
+            "Card or recorder"
 
         case .working:
             "Working drive"

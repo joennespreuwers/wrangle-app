@@ -198,7 +198,7 @@ struct PresetForm: View {
             }
 
             Picker("Copies needed", selection: $draft.preset.copies) {
-                Text("Default (2)")
+                Text("From Settings")
                     .tag(Int?.none)
 
                 ForEach(1 ..< 6) { count in

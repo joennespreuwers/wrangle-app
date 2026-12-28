@@ -7,12 +7,14 @@ public extension OffloadFeature.Factory {
     static func preview(
         jobStore: JobStore = MockJobStore(),
         driveStore: DriveStore = MockDriveStore(),
-        presetStore: PresetStore = MockPresetStore()
+        presetStore: PresetStore = MockPresetStore(),
+        settings: DriveSettings = MockDriveSettings()
     ) -> Self {
         Self(
             jobStore: jobStore,
             driveStore: driveStore,
-            presetStore: presetStore
+            presetStore: presetStore,
+            settings: settings
         )
     }
 }

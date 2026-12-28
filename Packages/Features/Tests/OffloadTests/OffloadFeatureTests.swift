@@ -54,6 +54,43 @@ struct OffloadFeatureTests {
     }
 
     @Test
+    func theSettingDecidesHowManyCopiesUnlessTheUserDoes() async {
+        let settings = MockDriveSettings()
+        let model = OffloadFeature.Factory.preview(settings: settings).make(onStart: { _ in }).model
+        model.chooseSource([.card])
+        model.addDestinations([.shuttle])
+        await model.planNow()
+        #expect(model.request?.copies == nil)
+        #expect(model.defaultCopies == 2)
+
+        settings.isOneCopyEnough = true
+        #expect(model.request?.copies == 1)
+        #expect(model.defaultCopies == 1)
+        // The plan was for two.
+        #expect(!model.canStart)
+
+        model.draft.copies = 2
+        #expect(model.request?.copies == 2)
+    }
+
+    @Test
+    func aPresetKeepsItsOwnNumberOfCopies() async {
+        let model = OffloadFeature.Factory.preview(settings: MockDriveSettings(isOneCopyEnough: true))
+            .make(onStart: { _ in })
+            .model
+        model.chooseSource([.card])
+        model.draft.presetName = "Feature"
+        // Not loaded yet, so nobody knows what it asks for.
+        #expect(model.request != nil)
+        #expect(model.request?.copies == nil)
+
+        await model.loadPreset()
+
+        #expect(model.preset?.copies != nil)
+        #expect(model.request?.copies == nil)
+    }
+
+    @Test
     func aRefusedPlanCantStart() async {
         let jobStore = MockJobStore(plan: .refused)
         let model = OffloadFeature.Factory.preview(jobStore: jobStore).make(onStart: { _ in }).model

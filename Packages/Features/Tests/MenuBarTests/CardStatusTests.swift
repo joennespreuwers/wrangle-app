@@ -1,5 +1,6 @@
 import Core
 import Fixtures
+import Foundation
 @testable import MenuBar
 import Testing
 import WrangleAPI
@@ -75,6 +76,28 @@ struct CardStatusTests {
     }
 
     @Test
+    func aFolderCopiedSinceTheCardWasPluggedInShowsButIsntSafe() {
+        let job = Job.listed("folder", source: "/Volumes/A003/Deity_20261228", state: .finished, outcome: .verified)
+        func status(
+            since seconds: TimeInterval,
+            _ recognition: CardRecognition = .contents(files: 99, sameContents: [])
+        ) -> CardStatus {
+            CardStatus(
+                mount: mount,
+                jobs: [job],
+                recognition: recognition,
+                firstSeen: Date(timeIntervalSince1970: seconds)
+            )
+        }
+
+        #expect(status(since: 1_797_860_000) == .partlyCopied(job))
+        // The whole recorder doesn't have to fit on the drive.
+        #expect(status(since: 1_797_860_000, .failed("no space")) == .partlyCopied(job))
+        // That could have been another card with the same name.
+        #expect(status(since: 1_797_860_100) == .notOffloaded(files: 99))
+    }
+
+    @Test
     func aPausedFolderCanGoOnUntilItWasDoneAgain() {
         let paused = Job.listed("paused", source: "/Volumes/A003/XFVC/REEL_0022", state: .paused)
         let again = Job.listed("again", source: "/Volumes/A003/XFVC/REEL_0022", state: .finished)
@@ -97,14 +120,15 @@ struct CardStatusTests {
 }
 
 private extension Job {
-    static func listed(_ id: String, source: String, state: JobState) -> Self {
+    static func listed(_ id: String, source: String, state: JobState, outcome: Outcome? = nil) -> Self {
         var job = Self(id: id)
         job.update(
             with: JobInfo(
                 jobId: id,
                 source: source,
                 state: state,
-                createdUnix: 1_797_860_042
+                createdUnix: 1_797_860_042,
+                outcome: outcome
             )
         )
         return job

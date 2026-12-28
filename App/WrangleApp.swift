@@ -25,5 +25,9 @@ struct WrangleApp: App {
                     .keyboardShortcut("n")
             }
         }
+
+        Settings {
+            root.makeSettingsView()
+        }
     }
 }

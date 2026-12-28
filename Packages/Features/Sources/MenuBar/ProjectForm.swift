@@ -12,7 +12,7 @@ struct ProjectForm: View {
     }
 
     var body: some View {
-        if let draft = Binding($model.draft) {
+        if let draft = Binding(unwrapping: $model.draft) {
             VStack(alignment: .leading, spacing: 18) {
                 header(draft.wrappedValue)
 
@@ -35,7 +35,7 @@ struct ProjectForm: View {
 
     private func header(_ draft: ProjectDraft) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(draft.isNewProject ? "New Project" : "Copy to a Folder")
+            Text(draft.isNewProject ? "New Project" : "Add to Project")
                 .font(.title3.bold())
 
             HStack {
@@ -63,6 +63,55 @@ struct ProjectForm: View {
     // MARK: - Fields
 
     private func fields(_ draft: Binding<ProjectDraft>) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Picker("Goes in", selection: draft.kind) {
+                    ForEach(MediaKind.allCases, id: \.self) { kind in
+                        Text(kind.rawValue.capitalized)
+                            .tag(kind)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+
+                Spacer()
+
+                folderPicker(draft.wrappedValue)
+            }
+
+            names(draft)
+        }
+    }
+
+    /// Recorders and some cameras keep folders of earlier days.
+    @ViewBuilder
+    private func folderPicker(_ draft: ProjectDraft) -> some View {
+        if let card = model.card, let contents = model.contents(of: card), !contents.folders.isEmpty {
+            Picker("Copy", selection: Binding(
+                get: { draft.folder },
+                // Passing the method itself crashes the compiler of Swift 6.3.
+                set: { model.chooseFolder($0) }
+            )) {
+                Text("All of \(card.name)")
+                    .tag(CardFolder?.none)
+
+                Divider()
+
+                ForEach(contents.folders.prefix(20), id: \.self) { folder in
+                    Text(title(of: folder))
+                        .tag(Optional(folder))
+                }
+            }
+            .fixedSize()
+        }
+    }
+
+    private func title(of folder: CardFolder) -> String {
+        let date = folder.lastDate?.formatted(date: .abbreviated, time: .omitted)
+        return [folder.name, date].compactMap(\.self).joined(separator: ", ")
+    }
+
+    private func names(_ draft: Binding<ProjectDraft>) -> some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 12) {
             if draft.wrappedValue.isNewProject {
                 GridRow {
@@ -72,7 +121,11 @@ struct ProjectForm: View {
             }
 
             GridRow {
-                field("Camera", prompt: "Optional", text: draft.camera)
+                field(
+                    draft.wrappedValue.kind == .audio ? "Recorder" : "Camera",
+                    prompt: draft.wrappedValue.kind == .audio ? "Such as TX Boom" : "Optional",
+                    text: draft.label
+                )
                 field("Card name", prompt: "Such as A001", text: draft.cardName)
             }
 
@@ -108,12 +161,12 @@ struct ProjectForm: View {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(rows(of: draft)) { row in
                     HStack {
-                        Label(row.name, systemImage: "folder.fill")
+                        Label(name(of: row), systemImage: "folder.fill")
                             .foregroundStyle(row.isTarget ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                             .lineLimit(1)
                             .truncationMode(.middle)
 
-                        if !model.existingFolders.contains(row.path) {
+                        if !model.existingFolders.contains(row.path) || name(of: row) != row.name {
                             Text("new")
                                 .foregroundStyle(.tint)
                         }
@@ -129,6 +182,20 @@ struct ProjectForm: View {
                 }
             }
         }
+    }
+
+    /// The engine can give the card's folder a number.
+    private func name(of row: FolderRow) -> String {
+        guard
+            row.isTarget,
+            model.draft?.isNumbered == true,
+            case let .ready(plan, _) = model.planState,
+            let root = plan.roots.first
+        else {
+            return row.name
+        }
+
+        return URL(filePath: root).lastPathComponent
     }
 
     private func rows(of draft: ProjectDraft) -> [FolderRow] {
@@ -154,6 +221,14 @@ struct ProjectForm: View {
 
         case let .ready(plan, _):
             VStack(alignment: .leading, spacing: 8) {
+                if model.draft?.isNumbered == true, let root = plan.roots.first {
+                    MessageRow(
+                        "Another card with this name is in the project already, so this one goes in "
+                            + "\(URL(filePath: root).lastPathComponent).",
+                        level: .warning
+                    )
+                }
+
                 if let refusal = plan.refusal {
                     MessageRow(refusal.message.engineMessage, level: .problem)
                 }

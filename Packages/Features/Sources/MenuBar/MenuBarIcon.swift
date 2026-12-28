@@ -14,6 +14,9 @@ struct MenuBarIcon: Equatable {
         case .notOffloaded:
             ("sdcard.fill", "Wrangle: the card isn’t copied yet")
 
+        case .partlyCopied:
+            ("sdcard.fill", "Wrangle: a part of the card is copied")
+
         case .active:
             ("arrow.triangle.2.circlepath", "Wrangle: the card is being copied")
 

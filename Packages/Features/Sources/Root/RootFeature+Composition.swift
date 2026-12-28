@@ -12,10 +12,12 @@ public extension RootFeature.Factory {
         self.init(
             engineMonitor: services.engineMonitor,
             jobStore: services.jobStore,
+            settings: services.driveSettings,
             offloadFactory: OffloadFeature.Factory(
                 jobStore: services.jobStore,
                 driveStore: services.driveStore,
-                presetStore: services.presetStore
+                presetStore: services.presetStore,
+                settings: services.driveSettings
             ),
             jobDetailFactory: JobDetailFeature.Factory(
                 jobStore: services.jobStore,

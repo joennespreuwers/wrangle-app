@@ -2,31 +2,57 @@ import Core
 import Foundation
 import WrangleAPI
 
-/// Where a card goes: a new project, or a folder that's there already.
+/// What a card adds to a project.
+enum MediaKind: String, CaseIterable {
+    case rushes
+    case audio
+
+    var folder: String {
+        rawValue
+    }
+}
+
+/// Where a card goes: a new project, or one that's there already.
 struct ProjectDraft: Equatable {
     var place: Place
+    var kind: MediaKind
     var client = ""
     var project = ""
     var date: Date
     /// Gives every shoot day a folder of its own.
     var hasSeveralDays = false
-    var camera: String
+    /// The camera or recorder.
+    var label: String
+    /// A folder on the card, or `nil` for all of it.
+    var folder: CardFolder?
     var cardName: String
-
-    static let rushesFolder = "rushes"
+    /// Where another card is already, so this one gets a number after its name.
+    private var takenFolder: [String]?
 
     enum Place: Equatable {
         /// The folder on the drive that projects go in. Empty for the top level.
         case newProject(projectsFolder: String)
-        /// Relative to the drive.
-        case folder(String, hasRushesFolder: Bool)
+        case project(Project)
     }
 
-    init(place: Place, drive: Drive, contents: CardContents?) {
+    init(
+        place: Place,
+        drive: Drive,
+        contents: CardContents?,
+        label: String? = nil
+    ) {
         self.place = place
-        self.date = contents?.shootDate ?? .now
-        self.camera = contents?.camera ?? ""
-        self.cardName = drive.name
+        let isAudio = contents?.isAudio == true
+        self.kind = isAudio ? .audio : .rushes
+        // Recorders keep the folders of earlier shoots. A card needs all of it to become safe to format.
+        let folders = contents?.folders ?? []
+        self.folder = isAudio && folders.count > 1 ? folders.first : nil
+        self.date = (folder?.firstDate ?? contents?.shootDate) ?? .now
+        self.label = contents?.camera ?? label ?? (isAudio ? drive.name : "")
+        self.cardName = folder?.name ?? drive.name
+        if case let .project(project) = place {
+            self.hasSeveralDays = project.hasSeveralDays
+        }
     }
 
     var isNewProject: Bool {
@@ -41,22 +67,31 @@ struct ProjectDraft: Equatable {
         !cardName.folderName.isEmpty && (!isNewProject || !project.folderName.isEmpty)
     }
 
-    /// The folders down to the card's own, relative to a drive.
-    var folders: [String] {
-        let rushes: [String]
+    /// The project's own folder, relative to a drive.
+    var projectFolders: [String] {
         switch place {
-        case .newProject:
-            rushes = projectFolders + [Self.rushesFolder]
+        case let .newProject(projectsFolder):
+            projectsFolder.pathComponents
+                + [client.folderName, "\(date.dayText) \(project.folderName)"].filter({ !$0.isEmpty })
 
-        case let .folder(path, hasRushesFolder):
-            rushes = path.pathComponents + (hasRushesFolder ? [Self.rushesFolder] : [])
+        case let .project(project):
+            project.folder.pathComponents
         }
-        return (rushes + [hasSeveralDays ? date.dayText : "", camera.folderName]).filter({ !$0.isEmpty })
     }
 
-    /// The project's other folders, next to the rushes. Only on the working drive.
+    /// The folders down to the card's own, relative to a drive.
+    var folders: [String] {
+        projectFolders + [kind.folder]
+            + [hasSeveralDays ? date.dayText : "", label.folderName].filter({ !$0.isEmpty })
+    }
+
+    /// The project's other folders. Only on the working drive.
     var otherFolders: [[String]] {
-        isNewProject ? ["audio", "assets", "project", "export"].map({ projectFolders + [$0] }) : []
+        isNewProject
+            ? ["rushes", "audio", "assets", "project", "export"]
+            .filter({ $0 != kind.folder })
+            .map({ projectFolders + [$0] })
+            : []
     }
 
     /// How many of ``folders`` were chosen before, so they don't need showing.
@@ -65,32 +100,47 @@ struct ProjectDraft: Equatable {
         case let .newProject(projectsFolder):
             projectsFolder.pathComponents.count
 
-        case let .folder(path, _):
-            max(path.pathComponents.count - 1, 0)
+        case .project:
+            max(projectFolders.count - 1, 0)
         }
     }
 
-    func request(source: String, drives: [Drive]) -> OffloadRequest? {
+    /// Another card with this name is in the project already.
+    var isNumbered: Bool {
+        takenFolder == cardFolder
+    }
+
+    mutating func addNumber() {
+        takenFolder = cardFolder
+    }
+
+    private var cardFolder: [String] {
+        folders + [cardName.folderName]
+    }
+
+    /// Takes a part of the card, or all of it. A name that the user typed stays.
+    mutating func choose(_ newFolder: CardFolder?, on drive: Drive, contents: CardContents?) {
+        if cardName == folder?.name ?? drive.name {
+            cardName = newFolder?.name ?? drive.name
+        }
+        folder = newFolder
+        date = (newFolder?.firstDate ?? contents?.shootDate) ?? date
+    }
+
+    func request(source: String, drives: [Drive], copies: UInt32?) -> OffloadRequest? {
         guard isComplete, !drives.isEmpty else {
             return nil
         }
 
         return OffloadRequest(
-            source: source,
+            source: folder?.path ?? source,
             destinations: drives.map({ .path($0.mount) }),
             cardName: cardName.folderName,
-            path: folders.isEmpty ? nil : folders.joined(separator: "/"),
-            date: date.dayText
+            path: folders.joined(separator: "/"),
+            date: date.dayText,
+            copies: copies,
+            existing: isNumbered ? .suffix : nil
         )
-    }
-
-    private var projectFolders: [String] {
-        guard case let .newProject(projectsFolder) = place else {
-            return []
-        }
-
-        return projectsFolder.pathComponents
-            + [client.folderName, "\(date.dayText) \(project.folderName)"].filter({ !$0.isEmpty })
     }
 }
 

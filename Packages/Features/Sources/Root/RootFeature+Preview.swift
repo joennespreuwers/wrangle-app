@@ -18,6 +18,7 @@ extension RootFeature.Factory {
         Self(
             engineMonitor: engineMonitor,
             jobStore: jobStore,
+            settings: MockDriveSettings(),
             offloadFactory: .preview(jobStore: jobStore),
             jobDetailFactory: .preview(jobStore: jobStore),
             folderCheckFactory: .preview(),

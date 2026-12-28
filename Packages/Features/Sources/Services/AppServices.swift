@@ -14,6 +14,7 @@ public struct AppServices: Sendable {
     package let driveSettings: DriveSettings
     package let announce: @Sendable (JobAnnouncement) async -> Void
 
+    @MainActor
     init(engine: Engine, announce: @escaping @Sendable (JobAnnouncement) async -> Void) {
         self.engineMonitor = engine
         self.jobStore = engine
@@ -28,6 +29,7 @@ public struct AppServices: Sendable {
     }
 
     /// Connects to the daemon of this user, and starts it when it isn't running.
+    @MainActor
     public static func live() -> Self {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "development"

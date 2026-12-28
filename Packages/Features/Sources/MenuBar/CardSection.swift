@@ -70,7 +70,7 @@ struct CardSection: View {
         case .unfinished, .notSafe:
             .orange
 
-        case .checking, .unknown, .notOffloaded:
+        case .checking, .unknown, .notOffloaded, .partlyCopied:
             .secondary
         }
     }
@@ -88,6 +88,9 @@ struct CardSection: View {
             let count = "\(files.formatted()) \(files == 1 ? "file" : "files")"
             return "Wrangle hasn’t copied this whole card yet (\(count)). Don’t format it."
 
+        case let .partlyCopied(job):
+            return "\(job.title) is copied and verified. The rest of the card isn’t, so don’t format it."
+
         case .active:
             return "The offload is still going. Don’t remove the card."
 
@@ -102,7 +105,8 @@ struct CardSection: View {
         case let .safe(job):
             let drives = model.copies(of: job).formatted(.list(type: .and))
             let date = job.createdAt?.formatted(date: .abbreviated, time: .shortened)
-            return "Safe to format. Every file on this card has a verified copy"
+            let copies = job.verdict?.countedCopies == 1 ? "one verified copy, the only one," : "a verified copy"
+            return "Safe to format. Every file on this card has \(copies)"
                 + (drives.isEmpty ? "" : " on \(drives)")
                 + (date.map({ ", made \($0)." }) ?? ".")
         }
@@ -157,6 +161,18 @@ struct CardSection: View {
         case .notOffloaded, .unknown:
             copyActions
 
+        case let .partlyCopied(job):
+            showInFinder(job)
+
+            Button("Eject") {
+                Task {
+                    await model.eject(card)
+                }
+            }
+            .disabled(model.isBusy)
+
+            copyActions
+
         case let .active(job):
             showInFinder(job)
 
@@ -202,16 +218,23 @@ struct CardSection: View {
 
     @ViewBuilder
     private var copyActions: some View {
-        Button("Choose Folder…") {
-            Task {
-                await model.chooseFolder()
+        if model.project == nil {
+            Button("Open Project…") {
+                Task {
+                    await model.openProject()
+                }
             }
-        }
 
-        Button("New Project…", action: model.startNewProject)
-            .buttonStyle(.borderedProminent)
-            .disabled(model.workingDrive == nil)
-            .help(model.workingDrive == nil ? "Choose a working drive first" : "")
+            Button("New Project…", action: model.startNewProject)
+                .buttonStyle(.borderedProminent)
+                .disabled(model.workingDrive == nil)
+                .help(model.workingDrive == nil ? "Choose a working drive first" : "")
+        } else {
+            Button("Add to Project…", action: model.addToProject)
+                .buttonStyle(.borderedProminent)
+                .disabled(model.workingDrive == nil)
+                .help(model.workingDrive == nil ? "Plug in the working drive first" : "")
+        }
     }
 
     @ViewBuilder

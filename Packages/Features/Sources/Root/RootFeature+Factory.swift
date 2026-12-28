@@ -10,6 +10,7 @@ public extension RootFeature {
     struct Factory: Sendable {
         private let engineMonitor: EngineMonitor
         private let jobStore: JobStore
+        private let settings: DriveSettings
         private let offloadFactory: OffloadFeature.Factory
         private let jobDetailFactory: JobDetailFeature.Factory
         private let folderCheckFactory: FolderCheckFeature.Factory
@@ -21,6 +22,7 @@ public extension RootFeature {
         public init(
             engineMonitor: EngineMonitor,
             jobStore: JobStore,
+            settings: DriveSettings,
             offloadFactory: OffloadFeature.Factory,
             jobDetailFactory: JobDetailFeature.Factory,
             folderCheckFactory: FolderCheckFeature.Factory,
@@ -31,6 +33,7 @@ public extension RootFeature {
         ) {
             self.engineMonitor = engineMonitor
             self.jobStore = jobStore
+            self.settings = settings
             self.offloadFactory = offloadFactory
             self.jobDetailFactory = jobDetailFactory
             self.folderCheckFactory = folderCheckFactory
@@ -45,6 +48,7 @@ public extension RootFeature {
                 model: RootModel(
                     engineMonitor: engineMonitor,
                     jobStore: jobStore,
+                    settings: settings,
                     offloadFactory: offloadFactory,
                     jobDetailFactory: jobDetailFactory,
                     folderCheckFactory: folderCheckFactory,

@@ -41,7 +41,12 @@ struct MenuBarPanel: View {
                         onOpenJob: { onOpenApp($0) }
                     )
                 } else {
-                    Label("Plug in a camera card to start.", systemImage: "sdcard")
+                    Label(
+                        model.project == nil
+                            ? "Plug in a camera card or recorder to start."
+                            : "Plug in a camera card or recorder to add it.",
+                        systemImage: "sdcard"
+                    )
                         .foregroundStyle(.secondary)
                 }
 
@@ -51,6 +56,17 @@ struct MenuBarPanel: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
+
+            if let project = model.project {
+                Divider()
+
+                ProjectSection(
+                    model: model,
+                    project: project,
+                    onOpenJob: { onOpenApp($0) }
+                )
+                .padding(20)
+            }
 
             if !model.otherDrives.isEmpty || !model.ignoredDrives.isEmpty {
                 Divider()

@@ -17,6 +17,8 @@ final class MenuBarModel {
 
     private var jobs = [Job]()
     private var contents = [String: CardContents]()
+    /// An offload from before that was perhaps of another card with this name.
+    private var firstSeen = [String: Date]()
     private var recognitions = [String: CardRecognition]()
     private var selectedMount: String?
     /// Which folders a job copies to. The daemon only says so in the report, after the run.
@@ -110,12 +112,13 @@ final class MenuBarModel {
     }
 
     private func inspect(_ drive: Drive, isNew: Bool) async {
-        let found = await volumeAccess.cardContents(of: drive.mount)
+        let found = await volumeAccess.cardContents(of: drive.mount, isKnownCard: roles[drive.settingsKey] == .card)
         guard drives.contains(where: { $0.isSameVolume(as: drive) }) else {
             return
         }
 
         contents[drive.mount] = found
+        firstSeen[drive.mount] = firstSeen[drive.mount] ?? .now
         guard isCard(drive) else {
             return
         }
@@ -149,6 +152,7 @@ final class MenuBarModel {
         checks[mount]?.cancel()
         checks[mount] = nil
         contents[mount] = nil
+        firstSeen[mount] = nil
         recognitions[mount] = nil
     }
 
@@ -202,6 +206,12 @@ final class MenuBarModel {
         roles[drive.settingsKey] = role
         settings.roles = roles
         recheck()
+        // The user can know better than the folders on it.
+        if role == .card || role == nil {
+            Task {
+                await inspect(drive, isNew: false)
+            }
+        }
     }
 
     func select(_ drive: Drive) {
@@ -223,7 +233,8 @@ final class MenuBarModel {
         CardStatus(
             mount: card.mount,
             jobs: jobs,
-            recognition: recognitions[card.mount]
+            recognition: recognitions[card.mount],
+            firstSeen: firstSeen[card.mount]
         )
     }
 
@@ -249,12 +260,17 @@ final class MenuBarModel {
 
     /// A plan writes nothing, and says which offloads had exactly the same contents.
     private func recognize(_ mount: String) async -> CardRecognition {
-        guard let request = recognitionRequest(for: mount) else {
+        guard var request = recognitionRequest(for: mount) else {
             return .failed("Choose a working drive below to check this card.")
         }
 
         do {
-            let plan = try await jobStore.plan(request)
+            var plan = try await jobStore.plan(request)
+            // The card was formatted and filled again since that offload, so it's a new card.
+            if plan.refusal?.kind == "merge_conflict" {
+                request.existing = .suffix
+                plan = try await jobStore.plan(request)
+            }
             if let refusal = plan.refusal {
                 return .failed(refusal.message.engineMessage)
             }
@@ -299,24 +315,91 @@ final class MenuBarModel {
 
     // MARK: - Project
 
+    /// The project that cards are added to.
+    var project: Project? {
+        settings.projects.first
+    }
+
+    /// Other projects, to go back to.
+    var earlierProjects: [Project] {
+        Array(settings.projects.dropFirst())
+    }
+
+    /// What was added to the project, the newest first.
+    var projectJobs: [Job] {
+        guard let project else {
+            return []
+        }
+
+        // An offload from the app's window can go to the same folder.
+        return jobs.filter { job in
+            project.jobIDs.contains(job.id) || roots(of: job).contains(where: { project.path(of: $0) != nil })
+        }
+    }
+
+    /// The list of jobs doesn't say where they went.
+    func loadProjectReports() async {
+        for job in projectJobs.prefix(6) where !job.isActive && job.report == nil {
+            try? await jobStore.loadReport(id: job.id)
+        }
+    }
+
+    func open(_ project: Project) {
+        settings.projects = [project] + settings.projects.filter({ $0.id != project.id }).prefix(9)
+    }
+
+    func revealProject() {
+        guard let project, let workingDrive else {
+            return
+        }
+
+        fileViewer.reveal(["\(workingDrive.mount)/\(project.folder)"])
+    }
+
     func startNewProject() {
+        startDraft(place: .newProject(projectsFolder: settings.projectsFolder))
+    }
+
+    func addToProject() {
+        guard let project else {
+            return
+        }
+
+        startDraft(place: .project(project))
+    }
+
+    func chooseFolder(_ folder: CardFolder?) {
         guard let card else {
             return
         }
 
-        planState = .incomplete
-        draft = ProjectDraft(
-            place: .newProject(projectsFolder: settings.projectsFolder),
-            drive: card,
+        draft?.choose(
+            folder,
+            on: card,
             contents: contents[card.mount]
         )
     }
 
-    func chooseFolder() async {
+    private func startDraft(place: ProjectDraft.Place) {
+        guard let card else {
+            return
+        }
+
+        errorMessage = nil
+        planState = .incomplete
+        draft = ProjectDraft(
+            place: place,
+            drive: card,
+            contents: contents[card.mount],
+            label: settings.labels[card.settingsKey]
+        )
+    }
+
+    /// Goes on with a project that's on a drive already.
+    func openProject() async {
         guard
-            let card,
             let path = await volumeAccess.chooseFolder(
-                message: "Choose the project that this card belongs to.",
+                message: "Choose the project’s folder.",
                 startingAt: workingDrive?.mount
             )
         else {
@@ -328,18 +411,22 @@ final class MenuBarModel {
             return
         }
 
+        var folders = String(path.dropFirst(drive.mount.count)).pathComponents
+        // The user can have picked the folder that the cards go in.
+        if let last = folders.last, MediaKind(rawValue: last.lowercased()) != nil {
+            folders.removeLast()
+        }
+        guard !folders.isEmpty else {
+            errorMessage = "Choose a folder on \(drive.name), not the whole drive."
+            return
+        }
+
         if role(of: drive) != .working, role(of: drive) != .backup {
             setRole(workingDrive == nil ? .working : .backup, of: drive)
         }
-        let relative = String(path.dropFirst(drive.mount.count)).pathComponents.joined(separator: "/")
-        let rushes = "\(drive.mount)/\(relative)/\(ProjectDraft.rushesFolder)"
-        let hasRushesFolder = await !volumeAccess.existingFolders(among: [rushes]).isEmpty
-        planState = .incomplete
-        draft = ProjectDraft(
-            place: .folder(relative, hasRushesFolder: hasRushesFolder),
-            drive: card,
-            contents: contents[card.mount]
-        )
+        errorMessage = nil
+        let folder = folders.joined(separator: "/")
+        open(settings.projects.first(where: { $0.folder == folder }) ?? Project(folder: folder))
     }
 
     /// Changes where new projects go, on every drive.
@@ -369,7 +456,11 @@ final class MenuBarModel {
             return nil
         }
 
-        return draft.request(source: card.mount, drives: destinations)
+        return draft.request(
+            source: card.mount,
+            drives: destinations,
+            copies: settings.neededCopies
+        )
     }
 
     var canCreate: Bool {
@@ -393,6 +484,12 @@ final class MenuBarModel {
             try await Ambient.clock.sleep(for: .milliseconds(400))
             let plan = try await jobStore.plan(request)
             try Task.checkCancellation()
+            // The same card with more on it fits in the same folder. A card that was formatted since doesn't.
+            if plan.refusal?.kind == "merge_conflict", draft?.isNumbered == false {
+                draft?.addNumber()
+                return
+            }
+
             planState = .ready(plan, request)
         } catch {
             guard !Task.isCancelled else {
@@ -411,12 +508,24 @@ final class MenuBarModel {
         await run { [self] in
             let id = try await jobStore.start(request)
             startedRoots[id] = plan.roots
+            remember(draft, jobID: id)
             self.draft = nil
             if let workingDrive {
                 for folder in draft.otherFolders {
                     try await volumeAccess.createFolder(([workingDrive.mount] + folder).joined(separator: "/"))
                 }
             }
+        }
+    }
+
+    private func remember(_ draft: ProjectDraft, jobID: Job.ID) {
+        let folder = draft.projectFolders.joined(separator: "/")
+        var project = settings.projects.first(where: { $0.folder == folder }) ?? Project(folder: folder)
+        project.hasSeveralDays = draft.hasSeveralDays
+        project.jobIDs.insert(jobID, at: 0)
+        open(project)
+        if let card, !draft.label.folderName.isEmpty {
+            settings.labels[card.settingsKey] = draft.label.folderName
         }
     }
 

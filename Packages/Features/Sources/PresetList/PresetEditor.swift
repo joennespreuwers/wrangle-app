@@ -11,7 +11,7 @@ struct PresetEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let draft = Binding($model.draft) {
+            if let draft = Binding(unwrapping: $model.draft) {
                 PresetForm(draft: draft, model: model)
             }
 

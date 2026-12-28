@@ -22,6 +22,36 @@ struct CardInspectorTests {
     }
 
     @Test
+    func readsARecorder() throws {
+        let root = try makeVolume([
+            "Deity_20261216/A.wav": "",
+            "Deity_20261228/B.wav": "",
+            "Deity_20261228/C.WAV": ""
+        ])
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 1_797_000_000)],
+            ofItemAtPath: root.appending(path: "Deity_20261216/A.wav").path
+        )
+
+        let contents = try #require(CardInspector(root: root).inspect())
+
+        #expect(contents.isAudio)
+        #expect(contents.recordings == 3)
+        #expect(contents.folders.map(\.name) == ["Deity_20261228", "Deity_20261216"])
+        #expect(contents.folders.map(\.files) == [2, 1])
+    }
+
+    @Test
+    func aDriveIsACardWhenTheUserSaysSo() throws {
+        let root = try makeVolume(["Music/song.wav": ""])
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        #expect(CardInspector(root: root).inspect() == nil)
+        #expect(CardInspector(root: root).inspect(isKnownCard: true)?.recordings == 1)
+    }
+
+    @Test
     func aDriveWithFootageIsntACard() throws {
         let root = try makeVolume(["2026/Launch/Footage/FX3/A001/PRIVATE/C0001.MP4": ""])
         defer { try? FileManager.default.removeItem(at: root) }

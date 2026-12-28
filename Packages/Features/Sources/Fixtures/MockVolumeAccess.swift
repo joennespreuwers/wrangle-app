@@ -20,7 +20,7 @@ public actor MockVolumeAccess: VolumeAccess {
         self.chosenFolder = chosenFolder
     }
 
-    public func cardContents(of mount: String) -> CardContents? {
+    public func cardContents(of mount: String, isKnownCard _: Bool) -> CardContents? {
         contents[mount]
     }
 
@@ -46,13 +46,20 @@ public actor MockVolumeAccess: VolumeAccess {
 public final class MockDriveSettings: DriveSettings {
     public var roles: [String: DriveRole]
     public var projectsFolder: String
+    public var isOneCopyEnough: Bool
+    public var projects: [Project]
+    public var labels = [String: String]()
 
     public nonisolated init(
         roles: [String: DriveRole] = ["AAAA-1111": .working, "BBBB-2222": .backup],
-        projectsFolder: String = ""
+        projectsFolder: String = "",
+        isOneCopyEnough: Bool = false,
+        projects: [Project] = []
     ) {
         self.roles = roles
         self.projectsFolder = projectsFolder
+        self.isOneCopyEnough = isOneCopyEnough
+        self.projects = projects
     }
 }
 

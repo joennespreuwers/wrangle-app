@@ -47,6 +47,7 @@ final class RootModel {
 
     private let engineMonitor: EngineMonitor
     private let jobStore: JobStore
+    let settings: DriveSettings
     private let offloadFactory: OffloadFeature.Factory
     private let jobDetailFactory: JobDetailFeature.Factory
     private let clipSearchFactory: ClipSearchFeature.Factory
@@ -56,6 +57,7 @@ final class RootModel {
     nonisolated init(
         engineMonitor: EngineMonitor,
         jobStore: JobStore,
+        settings: DriveSettings,
         offloadFactory: OffloadFeature.Factory,
         jobDetailFactory: JobDetailFeature.Factory,
         folderCheckFactory: FolderCheckFeature.Factory,
@@ -66,6 +68,7 @@ final class RootModel {
     ) {
         self.engineMonitor = engineMonitor
         self.jobStore = jobStore
+        self.settings = settings
         self.offloadFactory = offloadFactory
         self.jobDetailFactory = jobDetailFactory
         self.folderCheck = folderCheckFactory.make()

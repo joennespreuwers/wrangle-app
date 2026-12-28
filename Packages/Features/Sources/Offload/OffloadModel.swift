@@ -21,17 +21,20 @@ final class OffloadModel {
     private let jobStore: JobStore
     private let driveStore: DriveStore
     private let presetStore: PresetStore
+    private let settings: DriveSettings
     private let onStart: (Job.ID) -> Void
 
     init(
         jobStore: JobStore,
         driveStore: DriveStore,
         presetStore: PresetStore,
+        settings: DriveSettings,
         onStart: @escaping (Job.ID) -> Void
     ) {
         self.jobStore = jobStore
         self.driveStore = driveStore
         self.presetStore = presetStore
+        self.settings = settings
         self.onStart = onStart
     }
 
@@ -76,10 +79,26 @@ final class OffloadModel {
 
     // MARK: - Planning
 
+    /// What the user has filled in, with the settings for what was left open.
+    var request: OffloadRequest? {
+        var request = draft.request
+        // A preset can ask for a number of copies. Until it's loaded, the daemon has to decide.
+        let isOpen = draft.presetName == nil || (preset != nil && preset?.copies == nil)
+        if request?.copies == nil, isOpen {
+            request?.copies = settings.neededCopies
+        }
+        return request
+    }
+
+    /// How many copies a card needs when the user and the preset don't say.
+    var defaultCopies: Int {
+        settings.neededCopies.map(Int.init) ?? 2
+    }
+
     /// Changes when the plan is out of date. A drive that appears or disappears can change it too.
     var planKey: PlanKey {
         PlanKey(
-            request: draft.request,
+            request: request,
             mounts: drives.map(\.mount),
             attempt: attempt
         )
@@ -90,11 +109,11 @@ final class OffloadModel {
             return false
         }
 
-        return plan.refusal == nil && request == draft.request && !isStarting
+        return plan.refusal == nil && request == self.request && !isStarting
     }
 
     func plan() async {
-        guard let request = draft.request else {
+        guard let request else {
             planState = .incomplete
             return
         }
@@ -165,7 +184,7 @@ final class OffloadModel {
     }
 
     func start() async {
-        guard canStart, let request = draft.request else {
+        guard canStart, let request else {
             return
         }
 

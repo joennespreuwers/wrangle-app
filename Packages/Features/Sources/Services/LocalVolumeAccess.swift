@@ -3,9 +3,9 @@ import Core
 import ImageIO
 
 struct LocalVolumeAccess: VolumeAccess {
-    func cardContents(of mount: String) async -> CardContents? {
+    func cardContents(of mount: String, isKnownCard: Bool) async -> CardContents? {
         await Task.detached {
-            CardInspector(root: URL(filePath: mount, directoryHint: .isDirectory)).inspect()
+            CardInspector(root: URL(filePath: mount, directoryHint: .isDirectory)).inspect(isKnownCard: isKnownCard)
         }
         .value
     }
@@ -52,21 +52,22 @@ struct LocalVolumeAccess: VolumeAccess {
     }
 }
 
-/// Recognizes a camera card by the folders that cameras make, and reads what's on it.
+/// Recognizes a camera card or recorder by the folders that they make, and reads what's on it.
 struct CardInspector {
     let root: URL
 
-    func inspect() -> CardContents? {
+    func inspect(isKnownCard: Bool = false) -> CardContents? {
         guard
             let names = try? FileManager.default.contentsOfDirectory(atPath: root.path(percentEncoded: false)),
-            names.contains(where: Self.isCameraFolder)
+            isKnownCard || names.contains(where: { Self.isCameraFolder($0) || Self.isRecorderFolder($0) })
         else {
             return nil
         }
 
         var clips = 0
         var photos = 0
-        var firstDate: Date?
+        var recordings = 0
+        var folders = [String: FolderCount]()
         var metadata: URL?
         var photo: URL?
         let files = FileManager.default.enumerator(
@@ -81,6 +82,8 @@ struct CardInspector {
             } else if Self.photoTypes.contains(type) {
                 photos += 1
                 photo = photo ?? file
+            } else if Self.audioTypes.contains(type) {
+                recordings += 1
             } else {
                 if type == "xml", metadata == nil, file.path(percentEncoded: false).contains("/CLIP/") {
                     metadata = file
@@ -89,32 +92,63 @@ struct CardInspector {
             }
 
             let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-            if let date, date < firstDate ?? .distantFuture {
-                firstDate = date
-            }
+            folders[file.deletingLastPathComponent().path, default: FolderCount()].add(date)
         }
 
         return CardContents(
             clips: clips,
             photos: photos,
+            recordings: recordings,
             camera: metadata.flatMap(Self.camera(inMetadata:)) ?? photo.flatMap(Self.camera(inPhoto:)),
-            shootDate: firstDate
+            shootDate: folders.values.compactMap(\.first).min(),
+            folders: folders
+                // The top of the card is the whole card.
+                .filter({ $0.key != root.path })
+                .map { path, count in
+                    CardFolder(
+                        path: path,
+                        files: count.files,
+                        firstDate: count.first,
+                        lastDate: count.last
+                    )
+                }
+                .sorted(by: { ($0.lastDate ?? .distantPast, $0.path) > ($1.lastDate ?? .distantPast, $1.path) })
         )
+    }
+
+    private struct FolderCount {
+        var files = 0
+        var first: Date?
+        var last: Date?
+
+        mutating func add(_ date: Date?) {
+            files += 1
+            if let date {
+                first = min(first ?? date, date)
+                last = max(last ?? date, date)
+            }
+        }
     }
 
     // MARK: - Recognizing
 
     static func isCameraFolder(_ name: String) -> Bool {
         let name = name.uppercased()
-        return ["DCIM", "PRIVATE", "XDROOT", "M4ROOT", "AVCHD", "BPAV", "CLIPS", "CONTENTS"].contains(name)
+        return ["DCIM", "PRIVATE", "XDROOT", "M4ROOT", "AVCHD", "BPAV", "CLIPS", "CONTENTS", "XFVC"].contains(name)
             // RED magazines, and reels of ARRI cameras such as A001R1AB or A_0001_1AB2.
             || name.hasSuffix(".RDM")
             || name.wholeMatch(of: /[A-Z]\d{3}[RC][A-Z0-9]{2,4}|[A-Z]_\d{4}_[A-Z0-9]{4}/) != nil
     }
 
+    /// Deity and DJI microphones, and Zoom recorders. Not every folder with sound: a drive with music isn't a card.
+    static func isRecorderFolder(_ name: String) -> Bool {
+        name.uppercased().wholeMatch(of: /DEITY\d*_\d{8}|DJI_AUDIO_\d+|ZOOM\d{4}/) != nil
+    }
+
     private static let videoTypes: Set = [
         "ari", "arx", "avi", "braw", "cine", "crm", "insv", "m2ts", "mov", "mp4", "mts", "mxf", "r3d"
     ]
+    private static let audioTypes: Set = ["bwf", "flac", "wav"]
     private static let photoTypes: Set = [
         "arw", "cr2", "cr3", "dng", "heic", "hif", "jpeg", "jpg", "nef", "orf", "raf", "rw2"
     ]

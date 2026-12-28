@@ -17,7 +17,7 @@ struct MenuBarFeatureTests {
         #expect(model.destinations.map(\.name) == ["SHUTTLE_1", "RAID_01"])
 
         model.startNewProject()
-        #expect(model.draft?.camera == "FX3")
+        #expect(model.draft?.label == "FX3")
         await model.planNow()
         #expect(!model.canCreate)
         model.draft?.project = "Launch"
@@ -37,6 +37,82 @@ struct MenuBarFeatureTests {
         #expect(created.compactMap({ $0.split(separator: "/").last }) == ["audio", "assets", "project", "export"])
         #expect(created.first?.hasPrefix("/Volumes/SHUTTLE_1/WKDAY/") == true)
         #expect(created.first?.hasSuffix(" Launch/audio") == true)
+        model.stop()
+    }
+
+    @Test
+    func asksForOneCopyWhenThatsEnough() async throws {
+        let settings = MockDriveSettings()
+        let model = try await makeModel(settings: settings)
+        model.startNewProject()
+        model.draft?.project = "Launch"
+        #expect(model.request != nil)
+        #expect(model.request?.copies == nil)
+
+        settings.isOneCopyEnough = true
+
+        #expect(model.request?.copies == 1)
+        model.stop()
+    }
+
+    @Test
+    func theProjectStaysOpenForTheNextCard() async throws {
+        let jobStore = MockJobStore(jobs: [])
+        let settings = MockDriveSettings()
+        let model = try await makeModel(jobStore: jobStore, settings: settings)
+        #expect(model.project == nil)
+        model.startNewProject()
+        model.draft?.project = "Launch"
+        await model.planNow()
+        await model.create()
+
+        #expect(model.project?.name.hasSuffix(" Launch") == true)
+        #expect(settings.projects.first?.jobIDs == ["started"])
+
+        model.addToProject()
+        #expect(model.draft?.isNewProject == false)
+        await model.planNow()
+        await model.create()
+
+        let requests = await jobStore.startedRequests
+        #expect(requests.count == 2)
+        #expect(requests.first?.path == requests.last?.path)
+        #expect(settings.projects.count == 1)
+        model.stop()
+    }
+
+    @Test
+    func anotherCardWithTheSameNameGetsANumber() async throws {
+        var plan = Plan.mock
+        plan.refusal = Refusal(kind: "merge_conflict", message: "it holds another card")
+        let jobStore = MockJobStore(jobs: [], plan: plan)
+        let model = try await makeModel(
+            jobStore: jobStore,
+            settings: MockDriveSettings(projects: [Project(folder: "Launch")])
+        )
+        model.addToProject()
+        #expect(model.request?.existing == nil)
+
+        await model.planNow()
+        #expect(model.request?.existing == .suffix)
+        #expect(!model.canCreate)
+
+        // Refused again: that's for the user to see, not to try forever.
+        await model.planNow()
+        #expect(model.planState == .ready(plan, try #require(model.request)))
+        #expect(!model.canCreate)
+        model.stop()
+    }
+
+    @Test
+    func aCardThatWasFilledAgainIsLookedAtAsANewCard() async throws {
+        var plan = Plan.mock
+        plan.refusal = Refusal(kind: "merge_conflict", message: "it holds another card")
+        let jobStore = MockJobStore(jobs: [], plan: plan)
+        let model = try await makeModel(jobStore: jobStore)
+        try await waitUntil({ model.status != .checking })
+
+        #expect(await jobStore.plannedRequests.map(\.existing) == [nil, .suffix])
         model.stop()
     }
 

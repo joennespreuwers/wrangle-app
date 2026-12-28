@@ -56,8 +56,20 @@ public struct Job: Identifiable, Equatable, Sendable {
     }
 
     /// Only true when the daemon gave that verdict for a run that ended, and the job hasn't been resumed since.
+    ///
+    /// Never for a folder on a card. The daemon's verdict is about what it was given, not about the rest of the card.
     public var isSafeToFormat: Bool {
-        state == .finished && verdict?.safe == true
+        state == .finished && verdict?.safe == true && !isFolderOnVolume
+    }
+
+    /// A folder on a card has all the verified copies it needs. That says nothing about the rest of the card.
+    public var isFolderCopied: Bool {
+        state == .finished && verdict?.safe == true && isFolderOnVolume
+    }
+
+    private var isFolderOnVolume: Bool {
+        let folders = (source ?? "").split(separator: "/")
+        return folders.first == "Volumes" && folders.count > 2
     }
 
     public var canPause: Bool {

@@ -332,11 +332,11 @@ final class MenuBarModel {
             setRole(workingDrive == nil ? .working : .backup, of: drive)
         }
         let relative = String(path.dropFirst(drive.mount.count)).pathComponents.joined(separator: "/")
-        let footage = "\(drive.mount)/\(relative)/Footage"
-        let hasFootageFolder = await !volumeAccess.existingFolders(among: [footage]).isEmpty
+        let rushes = "\(drive.mount)/\(relative)/\(ProjectDraft.rushesFolder)"
+        let hasRushesFolder = await !volumeAccess.existingFolders(among: [rushes]).isEmpty
         planState = .incomplete
         draft = ProjectDraft(
-            place: .folder(relative, hasFootageFolder: hasFootageFolder),
+            place: .folder(relative, hasRushesFolder: hasRushesFolder),
             drive: card,
             contents: contents[card.mount]
         )
@@ -412,8 +412,10 @@ final class MenuBarModel {
             let id = try await jobStore.start(request)
             startedRoots[id] = plan.roots
             self.draft = nil
-            if let folder = draft.editFolder, let workingDrive {
-                try await volumeAccess.createFolder(([workingDrive.mount] + folder).joined(separator: "/"))
+            if let workingDrive {
+                for folder in draft.otherFolders {
+                    try await volumeAccess.createFolder(([workingDrive.mount] + folder).joined(separator: "/"))
+                }
             }
         }
     }

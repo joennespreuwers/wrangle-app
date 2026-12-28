@@ -11,10 +11,10 @@ struct FolderRow: Identifiable, Equatable {
 }
 
 extension ProjectDraft {
-    /// The folders of the project on a drive, in the order of the Finder.
+    /// The folders of the project on a drive, the rushes first.
     func tree(on mount: String) -> [FolderRow] {
         let target = folders + [cardName.folderName].filter({ !$0.isEmpty })
-        var rows = (baseCount ..< max(target.count, baseCount)).map { index in
+        let rows = (baseCount ..< max(target.count, baseCount)).map { index in
             FolderRow(
                 path: ([mount] + target[...index]).joined(separator: "/"),
                 name: target[index],
@@ -22,14 +22,13 @@ extension ProjectDraft {
                 isTarget: index == target.count - 1
             )
         }
-        if let editFolder, let name = editFolder.last {
-            rows.append(FolderRow(
-                path: ([mount] + editFolder).joined(separator: "/"),
-                name: name,
-                depth: editFolder.count - 1 - baseCount,
+        return rows + otherFolders.map { folder in
+            FolderRow(
+                path: ([mount] + folder).joined(separator: "/"),
+                name: folder.last ?? "",
+                depth: folder.count - 1 - baseCount,
                 isTarget: false
-            ))
+            )
         }
-        return rows
     }
 }

@@ -34,9 +34,9 @@ struct MenuBarFeatureTests {
         #expect(request?.destinations.count == 2)
         #expect(model.draft == nil)
         let created = await volumeAccess.createdFolders
-        #expect(created.count == 1)
+        #expect(created.compactMap({ $0.split(separator: "/").last }) == ["audio", "assets", "project", "export"])
         #expect(created.first?.hasPrefix("/Volumes/SHUTTLE_1/WKDAY/") == true)
-        #expect(created.first?.hasSuffix(" Launch/Project") == true)
+        #expect(created.first?.hasSuffix(" Launch/audio") == true)
         model.stop()
     }
 

@@ -13,11 +13,13 @@ struct ProjectDraft: Equatable {
     var camera: String
     var cardName: String
 
+    static let rushesFolder = "rushes"
+
     enum Place: Equatable {
         /// The folder on the drive that projects go in. Empty for the top level.
         case newProject(projectsFolder: String)
         /// Relative to the drive.
-        case folder(String, hasFootageFolder: Bool)
+        case folder(String, hasRushesFolder: Bool)
     }
 
     init(place: Place, drive: Drive, contents: CardContents?) {
@@ -41,20 +43,20 @@ struct ProjectDraft: Equatable {
 
     /// The folders down to the card's own, relative to a drive.
     var folders: [String] {
-        let footage: [String]
+        let rushes: [String]
         switch place {
         case .newProject:
-            footage = projectFolders + ["Footage"]
+            rushes = projectFolders + [Self.rushesFolder]
 
-        case let .folder(path, hasFootageFolder):
-            footage = path.pathComponents + (hasFootageFolder ? ["Footage"] : [])
+        case let .folder(path, hasRushesFolder):
+            rushes = path.pathComponents + (hasRushesFolder ? [Self.rushesFolder] : [])
         }
-        return (footage + [hasSeveralDays ? date.dayText : "", camera.folderName]).filter({ !$0.isEmpty })
+        return (rushes + [hasSeveralDays ? date.dayText : "", camera.folderName]).filter({ !$0.isEmpty })
     }
 
-    /// A folder for the edit, next to the footage. Only on the working drive.
-    var editFolder: [String]? {
-        isNewProject ? projectFolders + ["Project"] : nil
+    /// The project's other folders, next to the rushes. Only on the working drive.
+    var otherFolders: [[String]] {
+        isNewProject ? ["audio", "assets", "project", "export"].map({ projectFolders + [$0] }) : []
     }
 
     /// How many of ``folders`` were chosen before, so they don't need showing.

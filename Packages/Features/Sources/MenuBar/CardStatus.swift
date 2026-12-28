@@ -21,7 +21,8 @@ enum CardStatus: Equatable {
         jobs: [Job],
         recognition: CardRecognition?
     ) {
-        let ownJobs = jobs.filter({ $0.source == mount })
+        let ownJobs = jobs.filter({ $0.isFrom(mount) })
+        let unfinished = ownJobs.unfinished(on: mount)
         if let active = ownJobs.first(where: \.isActive) {
             self = .active(active)
             return
@@ -38,8 +39,8 @@ enum CardStatus: Equatable {
             let matches = jobs.filter({ sameContents.contains($0.id) })
             if let safe = matches.first(where: \.isSafeToFormat) {
                 self = .safe(safe)
-            } else if let latest = ownJobs.first, latest.canResume {
-                self = .unfinished(latest)
+            } else if let unfinished {
+                self = .unfinished(unfinished)
             } else if let match = matches.first {
                 self = .notSafe(match)
             } else {
@@ -47,12 +48,36 @@ enum CardStatus: Equatable {
             }
 
         case let .failed(message):
-            self = if let latest = ownJobs.first, latest.canResume {
-                .unfinished(latest)
+            self = if let unfinished {
+                .unfinished(unfinished)
             } else {
                 .unknown(message)
             }
         }
+    }
+}
+
+extension Job {
+    /// Whether it copies the card, or a folder on it.
+    func isFrom(_ mount: String) -> Bool {
+        source == mount || source?.hasPrefix("\(mount)/") == true
+    }
+}
+
+private extension [Job] {
+    /// The newest offload that can go on. One that was done again since doesn't count.
+    func unfinished(on mount: String) -> Job? {
+        var newerSources = Set<String?>()
+        for job in self {
+            if newerSources.insert(job.source).inserted, job.canResume {
+                return job
+            }
+            // The whole card includes every folder on it.
+            if job.source == mount {
+                return nil
+            }
+        }
+        return nil
     }
 }
 

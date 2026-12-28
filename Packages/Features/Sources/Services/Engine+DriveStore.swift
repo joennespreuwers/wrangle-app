@@ -13,7 +13,7 @@ extension Engine: DriveStore {
 
     func reloadDrives() async throws {
         let volumes = try await call(Methods.volumeList, Empty())
-        driveList.send(volumes.map(Drive.init(measuring:)))
+        driveList.send(volumes.filter({ !SystemVolume.isHidden($0.mount) }).map(Drive.init(measuring:)))
     }
 
     /// Doesn't ask the daemon, and measures outside this actor: a network drive that hangs never delays a pause.
@@ -36,6 +36,19 @@ extension Engine: DriveStore {
 
     private func removeDriveStream(id: UUID) {
         driveList.removeStream(id: id)
+    }
+}
+
+/// Volumes that macOS keeps for itself, such as Recovery. It can mount them next to the user's drives.
+enum SystemVolume {
+    static func isHidden(_ mount: String) -> Bool {
+        let values = try? URL(filePath: mount).resourceValues(forKeys: [.volumeIsBrowsableKey, .volumeIsInternalKey])
+        return isHidden(isBrowsable: values?.volumeIsBrowsable, isInternal: values?.volumeIsInternal)
+    }
+
+    /// Only when macOS says both: a card or drive must never go missing from the list.
+    static func isHidden(isBrowsable: Bool?, isInternal: Bool?) -> Bool {
+        isBrowsable == false && isInternal == true
     }
 }
 

@@ -136,7 +136,7 @@ final class MenuBarModel {
         let isFirst = jobs.isEmpty && !newJobs.isEmpty
         jobs = newJobs
 
-        for card in cards where isFirst || ended.contains(where: { $0.source == card.mount }) {
+        for card in cards where isFirst || ended.contains(where: { $0.isFrom(card.mount) }) {
             check(card.mount)
         }
     }

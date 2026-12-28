@@ -84,7 +84,9 @@ struct CardSection: View {
             return "Don’t format it. \(reason)"
 
         case let .notOffloaded(files):
-            return "Wrangle hasn’t copied \(files == 1 ? "its 1 file" : "its \(files.formatted()) files") yet. Don’t format it."
+            // A folder on it can have been copied, so this is about the card as a whole.
+            let count = "\(files.formatted()) \(files == 1 ? "file" : "files")"
+            return "Wrangle hasn’t copied this whole card yet (\(count)). Don’t format it."
 
         case .active:
             return "The offload is still going. Don’t remove the card."

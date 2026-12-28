@@ -17,12 +17,14 @@ final class MenuBarModel {
 
     private var jobs = [Job]()
     private var contents = [String: CardContents]()
-    /// An offload from before that was perhaps of another card with this name.
-    private var firstSeen = [String: Date]()
+    /// The offload of the newest folder on a card, for the files that are on it now.
+    private var copiedFolders = [String: Job.ID]()
     private var recognitions = [String: CardRecognition]()
     private var selectedMount: String?
     /// Which folders a job copies to. The daemon only says so in the report, after the run.
     private var startedRoots = [Job.ID: [String]]()
+
+    private var visits = 0
 
     @ObservationIgnored private var following: Task<Void, Never>?
     @ObservationIgnored private var checks = [String: Task<Void, Never>]()
@@ -36,6 +38,7 @@ final class MenuBarModel {
     private let volumeAccess: VolumeAccess
     private let fileViewer: FileViewer
     private let settings: DriveSettings
+    let backup: ProjectBackup
 
     init(
         jobStore: JobStore,
@@ -50,6 +53,7 @@ final class MenuBarModel {
         self.fileViewer = fileViewer
         self.settings = settings
         self.roles = settings.roles
+        self.backup = ProjectBackup(jobStore: jobStore, volumeAccess: volumeAccess)
     }
 
     enum PlanState: Equatable {
@@ -118,7 +122,6 @@ final class MenuBarModel {
         }
 
         contents[drive.mount] = found
-        firstSeen[drive.mount] = firstSeen[drive.mount] ?? .now
         guard isCard(drive) else {
             return
         }
@@ -152,7 +155,7 @@ final class MenuBarModel {
         checks[mount]?.cancel()
         checks[mount] = nil
         contents[mount] = nil
-        firstSeen[mount] = nil
+        copiedFolders[mount] = nil
         recognitions[mount] = nil
     }
 
@@ -234,12 +237,13 @@ final class MenuBarModel {
             mount: card.mount,
             jobs: jobs,
             recognition: recognitions[card.mount],
-            firstSeen: firstSeen[card.mount]
+            copiedFolder: jobs.first(where: { $0.id == copiedFolders[card.mount] })
         )
     }
 
     /// Asks the daemon again about every card: files can have been added since the last time.
     func recheck() {
+        visits += 1
         for card in cards {
             check(card.mount)
         }
@@ -249,13 +253,44 @@ final class MenuBarModel {
         checks[mount]?.cancel()
         // An answer about what was on the card before is worth nothing now.
         recognitions[mount] = nil
+        copiedFolders[mount] = nil
         checks[mount] = Task { [weak self] in
+            let copiedFolder = await self?.findCopiedFolder(on: mount)
             guard let recognition = await self?.recognize(mount), !Task.isCancelled else {
                 return
             }
 
+            self?.copiedFolders[mount] = copiedFolder
             self?.recognitions[mount] = recognition
         }
+    }
+
+    /// Recorders keep earlier shoots, so usually only their newest folder is copied.
+    private func findCopiedFolder(on mount: String) async -> Job.ID? {
+        guard let newest = contents[mount]?.folders.first?.path else {
+            return nil
+        }
+
+        let offloads = jobs.filter { job in
+            guard let source = job.source, source != mount, job.isFrom(mount), job.outcome == .verified else {
+                return false
+            }
+
+            return newest == source || newest.hasPrefix("\(source)/")
+        }
+        for offload in offloads.prefix(3) {
+            if offload.report == nil {
+                try? await jobStore.loadReport(id: offload.id)
+            }
+            // Another recorder can have the same names. Its recordings have other sizes.
+            if
+                let source = offload.source,
+                let report = await jobStore.currentJobs().first(where: { $0.id == offload.id })?.report,
+                await volumeAccess.files(in: source)?.media == report.folderFiles.media {
+                return offload.id
+            }
+        }
+        return nil
     }
 
     /// A plan writes nothing, and says which offloads had exactly the same contents.
@@ -272,7 +307,11 @@ final class MenuBarModel {
                 plan = try await jobStore.plan(request)
             }
             if let refusal = plan.refusal {
-                return .failed(refusal.message.engineMessage)
+                return .failed(
+                    refusal.kind == "no_space"
+                        ? "All of it together doesn’t fit on the drive, so Wrangle can’t check the whole card."
+                        : refusal.message.engineMessage
+                )
             }
 
             let same = plan.warnings.flatMap { warning in
@@ -355,6 +394,78 @@ final class MenuBarModel {
 
         fileViewer.reveal(["\(workingDrive.mount)/\(project.folder)"])
     }
+
+    // MARK: - Backup
+
+    /// `nil` when there's no project, or its working drive isn't plugged in.
+    var backupRoute: ProjectBackup.Route? {
+        guard let project, let workingDrive else {
+            return nil
+        }
+
+        return ProjectBackup.Route(
+            project: project,
+            working: workingDrive,
+            backups: drives.filter({ role(of: $0) == .backup })
+        )
+    }
+
+    /// Not while a card is being copied: a part of it would count as a folder.
+    var canBackUp: Bool {
+        !backup.isRunning && !jobs.contains(where: \.isActive)
+    }
+
+    /// Changes when the backup has to be looked at again.
+    var backupKey: BackupKey {
+        BackupKey(
+            route: backupRoute,
+            endedJobs: jobs.filter({ !$0.isActive }).map(\.id),
+            visits: visits
+        )
+    }
+
+    struct BackupKey: Equatable {
+        let route: ProjectBackup.Route?
+        let endedJobs: [Job.ID]
+        let visits: Int
+    }
+
+    func checkBackup() async {
+        guard let backupRoute else {
+            backup.forget()
+            return
+        }
+
+        await backup.check(backupRoute)
+    }
+
+    func backUp() {
+        guard canBackUp, let route = backupRoute else {
+            return
+        }
+
+        // Goes on when the panel closes.
+        Task {
+            await backup.run(route) { id in
+                remember(id, in: route.project)
+            }
+        }
+    }
+
+    private func remember(_ id: Job.ID, in project: Project) {
+        guard let index = settings.projects.firstIndex(where: { $0.id == project.id }) else {
+            return
+        }
+
+        settings.projects[index].jobIDs.insert(id, at: 0)
+    }
+
+    /// The project is somewhere else, or was renamed. Adding a card would start it again on this drive.
+    var isProjectNotFound: Bool {
+        backup.state == .notFound
+    }
+
+    // MARK: - Drafts
 
     func startNewProject() {
         startDraft(place: .newProject(projectsFolder: settings.projectsFolder))

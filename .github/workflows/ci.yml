@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - run: swift --version
+      - run: swift test --package-path Packages/Features
+
+  app:
+    name: Release build
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Download the engine and check it
+        run: Scripts/fetch-engine.sh
+      - name: Build
+        run: >
+          xcodebuild -project Wrangle.xcodeproj -scheme Wrangle -configuration Release
+          -derivedDataPath build -quiet build
+      - name: The app has its engine
+        run: |
+          codesign --verify --deep --strict build/Build/Products/Release/Wrangle.app
+          build/Build/Products/Release/Wrangle.app/Contents/MacOS/wrangled --version

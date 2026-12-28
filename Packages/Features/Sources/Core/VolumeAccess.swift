@@ -4,6 +4,8 @@ public protocol VolumeAccess: Sendable {
     ///
     /// - Parameter isKnownCard: The user says that it is one, whatever it looks like.
     func cardContents(of mount: String, isKnownCard: Bool) async -> CardContents?
+    /// Everything in a folder, however deep. `nil` when it isn't there, or can't be read.
+    func files(in folder: String) async -> FolderFiles?
     /// The ones that are there already.
     func existingFolders(among paths: [String]) async -> Set<String>
     func createFolder(_ path: String) async throws

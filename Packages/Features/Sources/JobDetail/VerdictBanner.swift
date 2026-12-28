@@ -92,9 +92,9 @@ struct VerdictBanner: View {
         if job.isSafeToFormat || job.isFolderCopied, let verdict = job.verdict {
             let person = verdict.unknownDevicesSignOff ?? "someone"
             let copies = verdict.countedCopies == 1
-                ? "1 verified copy with MHL. It’s the only one: this offload didn’t need a second drive."
+                ? "This offload made 1 verified copy with MHL, and no second one."
                 : "\(verdict.countedCopies) verified copies with MHL, on separate drives."
-            let rest = "This is one folder. It says nothing about the rest of the card, so don’t format the card yet."
+            let rest = "This is one folder, not a whole card. Don’t format a card because of it."
             return [copies] + (job.isFolderCopied ? [rest] : [])
                 + verdict.countedOnSignOff.map({ "\($0) has no identity. It counts because \(person) signed off." })
         }

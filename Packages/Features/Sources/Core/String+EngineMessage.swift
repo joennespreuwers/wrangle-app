@@ -74,6 +74,8 @@ public extension String {
             "Give the card another name, or choose “\(newFolderChoice)” for “If the folder exists”"
         ),
         (#" \(--existing suffix\)"#, ""),
+        // The same sizes once more.
+        (#"(?<=[A-Z]B) \([0-9]+ and [0-9]+ bytes\)"#, ""),
         (
             "to check the copies again, run `wrangle verify <card folder>` on each destination",
             "to check the copies again, use Check a Copy"

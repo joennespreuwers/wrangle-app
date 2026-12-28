@@ -49,6 +49,19 @@ struct EngineMessageTests {
         #expect(full.inAppTerms == full)
     }
 
+    @Test
+    func sizesAreGivenOnce() {
+        let reason = """
+        not enough free space on the volume holding /Volumes/SSD: need 17.19 GB, have 6.44 GB (17186965333 and \
+        6439141376 bytes)
+        """
+
+        #expect(
+            reason.engineMessage
+                == "Not enough free space on the volume holding /Volumes/SSD: need 17.19 GB, have 6.44 GB"
+        )
+    }
+
     @Test(arguments: [
         """
         source /Volumes/A001 is not available (No such file); re-insert the card, or if it is mounted at another path \

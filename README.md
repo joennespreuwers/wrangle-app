@@ -14,6 +14,7 @@ It's a native interface for [wrangle](https://github.com/joennespreuwers/wrangle
 - **Safe to format, or not**, with every reason. It takes two verified copies on separate drives, or one if you choose that in Settings. That verdict only ever comes from the engine, for a run that has ended.
 - **From the menu bar**: plug in a card, and a panel says whether it's copied yet. Make the folders for a new project, copy to your working and backup drives, and eject the card when it's safe.
 - **A project for the whole day**: add cards to its rushes as they come in, and the sound recorders at the end of the day. The panel lists what's in it so far.
+- **A second copy of the project**: one button copies everything that isn't on your backup drive yet, and checks the cards against the hashes from when they were first copied.
 - **Pause and resume**, also after a crash, an unplugged drive, or a card that came back as `NO NAME 1`.
 - **Check a copy** later, by comparing a folder with its ASC MHL.
 - **Find clips** in every offload you ever did, also on drives that aren't connected.

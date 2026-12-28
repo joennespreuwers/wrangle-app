@@ -15,7 +15,7 @@ extension JobAnnouncement {
                 : "Every copy is verified, on separate drives.")
 
         case .finished where new.isFolderCopied:
-            ("\(new.title) is copied and verified", "That’s one folder. Don’t format the card yet.")
+            ("\(new.title) is copied and verified", "That’s one folder, not a whole card.")
 
         case .finished:
             ("\(new.title) isn’t safe to format", new.verdict?.reasons.first?.engineMessage ?? "See the report.")

@@ -10,6 +10,13 @@ struct LocalVolumeAccess: VolumeAccess {
         .value
     }
 
+    func files(in folder: String) async -> FolderFiles? {
+        await Task.detached {
+            FolderFiles(contentsOf: URL(filePath: folder, directoryHint: .isDirectory))
+        }
+        .value
+    }
+
     func existingFolders(among paths: [String]) async -> Set<String> {
         await Task.detached {
             Set(paths.filter { path in
@@ -49,6 +56,53 @@ struct LocalVolumeAccess: VolumeAccess {
         }
 
         return panel.url?.standardizedFileURL.path(percentEncoded: false)
+    }
+}
+
+extension FolderFiles {
+    /// `nil` when a part of it can't be read: half a list would make a copy look complete.
+    init?(contentsOf root: URL) {
+        var sizes = [String: UInt64]()
+        var folders = [""]
+        while let folder = folders.popLast() {
+            let url = folder.isEmpty ? root : root.appending(path: folder, directoryHint: .isDirectory)
+            let path = url.path(percentEncoded: false)
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: path) else {
+                return nil
+            }
+
+            for name in names where !Self.isIgnored(name) {
+                let path = folder.isEmpty ? name : "\(folder)/\(name)"
+                guard
+                    let attributes = try? FileManager.default.attributesOfItem(
+                        atPath: root.path(percentEncoded: false) + (root.hasDirectoryPath ? "" : "/") + path
+                    )
+                else {
+                    return nil
+                }
+
+                switch attributes[.type] as? FileAttributeType {
+                case .typeDirectory:
+                    folders.append(path)
+
+                case .typeRegular:
+                    sizes[path] = (attributes[.size] as? NSNumber)?.uint64Value ?? 0
+
+                default:
+                    // The daemon doesn't copy links and devices either.
+                    break
+                }
+            }
+        }
+        self.init(sizes)
+    }
+
+    /// The same names as `DEFAULT_IGNORE` in wrangle.
+    private static func isIgnored(_ name: String) -> Bool {
+        name.hasPrefix("._") || [
+            ".DS_Store", ".Spotlight-V100", ".fseventsd", ".Trashes", ".TemporaryItems", ".DocumentRevisions-V100",
+            "System Volume Information", "$RECYCLE.BIN", "Thumbs.db", "desktop.ini"
+        ].contains(name)
     }
 }
 

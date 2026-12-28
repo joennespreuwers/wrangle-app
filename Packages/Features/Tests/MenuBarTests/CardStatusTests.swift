@@ -1,6 +1,5 @@
 import Core
 import Fixtures
-import Foundation
 @testable import MenuBar
 import Testing
 import WrangleAPI
@@ -76,25 +75,22 @@ struct CardStatusTests {
     }
 
     @Test
-    func aFolderCopiedSinceTheCardWasPluggedInShowsButIsntSafe() {
+    func aCopiedFolderShowsButTheCardIsntSafe() {
         let job = Job.listed("folder", source: "/Volumes/A003/Deity_20261228", state: .finished, outcome: .verified)
-        func status(
-            since seconds: TimeInterval,
-            _ recognition: CardRecognition = .contents(files: 99, sameContents: [])
-        ) -> CardStatus {
+        func status(_ recognition: CardRecognition, copiedFolder: Job?) -> CardStatus {
             CardStatus(
                 mount: mount,
                 jobs: [job],
                 recognition: recognition,
-                firstSeen: Date(timeIntervalSince1970: seconds)
+                copiedFolder: copiedFolder
             )
         }
 
-        #expect(status(since: 1_797_860_000) == .partlyCopied(job))
+        let contents = CardRecognition.contents(files: 99, sameContents: [])
+        #expect(status(contents, copiedFolder: job) == .partlyCopied(job))
         // The whole recorder doesn't have to fit on the drive.
-        #expect(status(since: 1_797_860_000, .failed("no space")) == .partlyCopied(job))
-        // That could have been another card with the same name.
-        #expect(status(since: 1_797_860_100) == .notOffloaded(files: 99))
+        #expect(status(.failed("no space"), copiedFolder: job) == .partlyCopied(job))
+        #expect(status(contents, copiedFolder: nil) == .notOffloaded(files: 99))
     }
 
     @Test

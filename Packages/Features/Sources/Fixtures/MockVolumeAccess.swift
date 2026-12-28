@@ -9,12 +9,15 @@ public actor MockVolumeAccess: VolumeAccess {
     private let contents: [String: CardContents]
     private let folders: Set<String>
     private let chosenFolder: String?
+    private var files: [String: FolderFiles]
 
     public init(
         contents: [String: CardContents] = ["/Volumes/A004": .mock],
         folders: Set<String> = [],
-        chosenFolder: String? = nil
+        chosenFolder: String? = nil,
+        files: [String: FolderFiles] = [:]
     ) {
+        self.files = files
         self.contents = contents
         self.folders = folders
         self.chosenFolder = chosenFolder
@@ -22,6 +25,14 @@ public actor MockVolumeAccess: VolumeAccess {
 
     public func cardContents(of mount: String, isKnownCard _: Bool) -> CardContents? {
         contents[mount]
+    }
+
+    public func files(in folder: String) -> FolderFiles? {
+        files[folder]
+    }
+
+    public func setFiles(_ newFiles: FolderFiles?, in folder: String) {
+        files[folder] = newFiles
     }
 
     public func existingFolders(among paths: [String]) -> Set<String> {

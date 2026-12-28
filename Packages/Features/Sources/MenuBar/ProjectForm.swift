@@ -20,6 +20,14 @@ struct ProjectForm: View {
 
                 folders(draft.wrappedValue)
 
+                if !draft.wrappedValue.isNewProject, model.isProjectNotFound, let drive = model.workingDrive {
+                    MessageRow(
+                        "This project isn’t on \(drive.name) yet, so its folders are made there. "
+                            + "Is this the right drive?",
+                        level: .warning
+                    )
+                }
+
                 messages
 
                 buttons(draft.wrappedValue)
@@ -174,7 +182,7 @@ struct ProjectForm: View {
                         Spacer()
 
                         if row.isTarget, case let .ready(plan, _) = model.planState {
-                            Text("\(plan.files.formatted()) files go here")
+                            Text(plan.files == 1 ? "1 file goes here" : "\(plan.files.formatted()) files go here")
                                 .foregroundStyle(.tint)
                         }
                     }

@@ -46,8 +46,13 @@ struct ProjectSection: View {
                 Text("And \(model.projectJobs.count - 6) more")
                     .foregroundStyle(.secondary)
             }
+
+            BackupSection(model: model)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: model.backupKey) {
+            await model.checkBackup()
+        }
         .task(id: model.projectJobs.map(\.id)) {
             await model.loadProjectReports()
         }
@@ -108,7 +113,12 @@ struct ProjectSection: View {
             return job.title
         }
 
-        return path.joined(separator: " › ")
+        let name = path.joined(separator: " › ")
+        guard let source = job.source, project.path(of: source) != nil else {
+            return name
+        }
+
+        return "Backup of \(name)"
     }
 
     private func detail(of job: Job) -> String {

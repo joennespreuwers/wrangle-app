@@ -6,8 +6,8 @@ public struct Drive: Identifiable, Hashable, Sendable {
     public let label: String?
     public let uuid: String?
     public let format: String
-    public let capacity: Int64?
-    public let available: Int64?
+    public private(set) var capacity: Int64?
+    public private(set) var available: Int64?
 
     public var id: String {
         mount
@@ -33,6 +33,14 @@ public struct Drive: Identifiable, Hashable, Sendable {
         self.format = volume.fs.title
         self.capacity = capacity
         self.available = available
+    }
+
+    /// The same drive, with its size measured again.
+    public func measured(capacity: Int64?, available: Int64?) -> Self {
+        var copy = self
+        copy.capacity = capacity
+        copy.available = available
+        return copy
     }
 }
 

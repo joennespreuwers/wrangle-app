@@ -58,7 +58,7 @@ private struct PlanDetails: View {
             folders
 
             if let refusal = plan.refusal {
-                MessageRow(refusal.message.capitalizedSentence, level: .problem)
+                MessageRow(refusal.message.engineMessage, level: .problem)
             }
 
             ForEach(plan.warnings.map(\.message), id: \.self) { message in
@@ -66,7 +66,7 @@ private struct PlanDetails: View {
             }
 
             ForEach(plan.notes, id: \.self) { note in
-                MessageRow(note.capitalizedSentence, level: .warning)
+                MessageRow(note.engineMessage, level: .warning)
             }
 
             if plan.refusal == nil, plan.warnings.isEmpty, plan.notes.isEmpty {

@@ -93,6 +93,33 @@ struct OffloadFeatureTests {
     }
 
     @Test
+    func theFreeSpaceStaysCurrentWithoutANewPlan() async {
+        let driveStore = ShrinkingDriveStore()
+        let model = OffloadFeature.Factory.preview(driveStore: driveStore).make(onStart: { _ in }).model
+        let follow = Task {
+            await model.followDrives()
+        }
+        while model.drives.isEmpty {
+            await Task.yield()
+        }
+        let before = model.drives[0].available
+        let planKey = model.planKey
+
+        let refresh = Task {
+            await Ambient.$clock.withValue(ImmediateClock()) {
+                await model.followFreeSpace()
+            }
+        }
+        while model.drives[0].available == before {
+            await Task.yield()
+        }
+
+        #expect(model.planKey == planKey)
+        refresh.cancel()
+        follow.cancel()
+    }
+
+    @Test
     func optionsThatArentSetAreLeftToTheEngine() throws {
         var draft = OffloadDraft()
         #expect(draft.request == nil)
@@ -127,6 +154,24 @@ struct OffloadFeatureTests {
         draft.shootDate = try #require(Calendar(identifier: .gregorian).date(from: parts))
 
         #expect(draft.request?.date == "2026-12-03")
+    }
+}
+
+/// Has less free space every time it's measured.
+private actor ShrinkingDriveStore: DriveStore {
+    private var values = [Drive].mocks
+    private var continuation: AsyncStream<[Drive]>.Continuation?
+
+    func drives() -> AsyncStream<[Drive]> {
+        let (stream, newContinuation) = AsyncStream.makeStream(of: [Drive].self, bufferingPolicy: .bufferingNewest(1))
+        newContinuation.yield(values)
+        continuation = newContinuation
+        return stream
+    }
+
+    func refreshFreeSpace() {
+        values = values.map({ $0.measured(capacity: $0.capacity, available: ($0.available ?? 0) - 1) })
+        continuation?.yield(values)
     }
 }
 

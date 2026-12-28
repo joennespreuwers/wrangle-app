@@ -40,6 +40,9 @@ struct OffloadView: View {
             await model.followDrives()
         }
         .task {
+            await model.followFreeSpace()
+        }
+        .task {
             await model.followPresets()
         }
         .task(id: model.draft.presetName) {

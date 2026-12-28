@@ -13,6 +13,7 @@ struct Sidebar: View {
     }
 
     var body: some View {
+        let lookalikes = jobs.lookalikes
         List(selection: $selection) {
             Section {
                 Label("New Offload", systemImage: "plus.circle")
@@ -31,7 +32,7 @@ struct Sidebar: View {
             if !activeJobs.isEmpty {
                 Section("In Progress") {
                     ForEach(activeJobs) { job in
-                        JobRow(job: job)
+                        JobRow(job: job, showsSeconds: lookalikes.contains(job.id))
                             .tag(SidebarItem.job(job.id))
                     }
                 }
@@ -40,7 +41,7 @@ struct Sidebar: View {
             if !otherJobs.isEmpty {
                 Section("Offloads") {
                     ForEach(otherJobs) { job in
-                        JobRow(job: job)
+                        JobRow(job: job, showsSeconds: lookalikes.contains(job.id))
                             .tag(SidebarItem.job(job.id))
                     }
                 }
@@ -59,9 +60,11 @@ struct Sidebar: View {
 
 private struct JobRow: View {
     private let job: Job
+    private let showsSeconds: Bool
 
-    init(job: Job) {
+    init(job: Job, showsSeconds: Bool) {
         self.job = job
+        self.showsSeconds = showsSeconds
     }
 
     var body: some View {
@@ -89,7 +92,7 @@ private struct JobRow: View {
             return job.stage?.title ?? job.state.title
         }
 
-        let date = job.createdAt?.formatted(date: .abbreviated, time: .shortened)
+        let date = job.createdAt?.formatted(date: .abbreviated, time: showsSeconds ? .standard : .shortened)
         let state = job.state == .finished ? nil : job.state.title
         return [state, date].compactMap(\.self).joined(separator: ", ")
     }

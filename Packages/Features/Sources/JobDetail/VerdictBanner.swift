@@ -92,12 +92,12 @@ struct VerdictBanner: View {
         }
 
         if let refusal = job.refusal {
-            return ["Nothing was copied.", refusal.message.capitalizedSentence]
+            return ["Nothing was copied.", refusal.message.engineMessage]
         }
 
-        let reasons = job.verdict?.reasons.map(\.capitalizedSentence) ?? []
+        let reasons = job.verdict?.reasons.map(\.engineMessage) ?? []
         if reasons.isEmpty {
-            return [job.reason?.capitalizedSentence ?? "The engine hasn’t confirmed enough verified copies."]
+            return [job.reason?.engineMessage ?? "The engine hasn’t confirmed enough verified copies."]
         }
         return reasons
     }

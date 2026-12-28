@@ -74,7 +74,7 @@ private extension FileResult {
 
         for destination in destinations {
             if case let .failed(failure) = destination.status {
-                return failure.reason
+                return failure.reason.inAppTerms
             }
         }
 

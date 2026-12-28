@@ -46,6 +46,18 @@ struct RootFeatureTests {
     }
 
     @Test
+    func onlyOffloadsThatLookTheSameShowTheirSeconds() {
+        let jobs = [
+            Job.listed("first", card: "A001", at: 1_797_860_042),
+            Job.listed("second", card: "A001", at: 1_797_860_055),
+            Job.listed("later", card: "A001", at: 1_797_863_642),
+            Job.listed("other", card: "B001", at: 1_797_860_042)
+        ]
+
+        #expect(jobs.lookalikes == ["first", "second"])
+    }
+
+    @Test
     func neverCallsAVerifiedJobSafeWithoutTheVerdict() {
         let running = Job.running
         var finished = running
@@ -69,5 +81,20 @@ private actor AnnouncementRecorder {
 
     func record(_ announcement: JobAnnouncement) {
         announcements.append(announcement)
+    }
+}
+
+private extension Job {
+    static func listed(_ id: String, card: String, at createdUnix: Int64) -> Self {
+        var job = Self(id: id)
+        job.update(
+            with: JobInfo(
+                jobId: id,
+                source: "/Volumes/\(card)",
+                state: .finished,
+                createdUnix: createdUnix
+            )
+        )
+        return job
     }
 }

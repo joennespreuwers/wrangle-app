@@ -13,16 +13,16 @@ extension JobAnnouncement {
             ("\(new.title) is safe to format", "Every copy is verified, on separate drives.")
 
         case .finished:
-            ("\(new.title) isn’t safe to format", new.verdict?.reasons.first?.capitalizedSentence ?? "See the report.")
+            ("\(new.title) isn’t safe to format", new.verdict?.reasons.first?.engineMessage ?? "See the report.")
 
         case .paused:
-            ("\(new.title) is paused", new.reason?.capitalizedSentence ?? "Resume it to continue.")
+            ("\(new.title) is paused", new.reason?.engineMessage ?? "Resume it to continue.")
 
         case .refused:
-            ("\(new.title) wasn’t copied", new.refusal?.message.capitalizedSentence ?? "The engine refused it.")
+            ("\(new.title) wasn’t copied", new.refusal?.message.engineMessage ?? "The engine refused it.")
 
         case .error:
-            ("\(new.title) stopped", new.reason?.capitalizedSentence ?? "Something went wrong.")
+            ("\(new.title) stopped", new.reason?.engineMessage ?? "Something went wrong.")
 
         case .cancelled, .preparing, .running, .pausing, .unrecognized:
             nil

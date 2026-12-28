@@ -13,5 +13,7 @@ public struct MockDriveStore: DriveStore {
             continuation.yield(values)
         }
     }
+
+    public func refreshFreeSpace() {}
 }
 #endif

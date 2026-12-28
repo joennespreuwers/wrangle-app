@@ -13,7 +13,7 @@ public enum EngineError: Error, Equatable, Sendable, LocalizedError {
             "The Wrangle engine isn’t connected."
 
         case let .refused(_, message):
-            message.capitalizedSentence
+            message.engineMessage
 
         case let .invalidReply(message):
             "The Wrangle engine sent an unexpected reply: \(message)"

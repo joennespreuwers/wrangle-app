@@ -43,6 +43,14 @@ final class OffloadModel {
         }
     }
 
+    /// Keeps the free space current for as long as the drives are on screen.
+    func followFreeSpace() async {
+        while !Task.isCancelled {
+            await driveStore.refreshFreeSpace()
+            try? await Ambient.clock.sleep(for: .seconds(5))
+        }
+    }
+
     func followPresets() async {
         for await newPresets in await presetStore.presets() {
             presets = newPresets

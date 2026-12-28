@@ -60,6 +60,25 @@ struct JobDetailFeatureTests {
     }
 
     @Test
+    func aLostDriveIsNamedOnce() throws {
+        var job = Job(id: "job")
+        job.apply(.destinationUnavailable(EventDestinationUnavailable(
+            jobId: "job",
+            destination: 1,
+            reason: "/Volumes/SSD_2/A001: write error: Input/output error (os error 5)"
+        )))
+        let issue = try #require(job.issues.first)
+
+        #expect(
+            issue.text(roots: ["/Volumes/SSD_1/A001", "/Volumes/SSD_2/A001"]) == """
+            /Volumes/SSD_2/A001 dropped out: the drive was disconnected or stopped responding. The other destinations \
+            continue.
+            """
+        )
+        #expect(issue.text(roots: []).hasPrefix("Destination 2 dropped out: "))
+    }
+
+    @Test
     func showsWhyTheEngineRefuses() async {
         let jobStore = MockJobStore(changeError: .refused(code: -32_005, message: "the job was cancelled"))
         let model = JobDetailFeature.Factory.preview(jobStore: jobStore).make(jobID: Job.running.id).model

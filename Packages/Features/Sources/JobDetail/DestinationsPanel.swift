@@ -63,7 +63,7 @@ struct DestinationsPanel: View {
             break
 
         case .lost:
-            parts.append("drive lost: \(destination.reason ?? "no reason given")")
+            parts.append("drive lost: \(destination.reason?.lostDriveReason(root: destination.root) ?? "no reason given")")
 
         case .full:
             parts.append("drive full")

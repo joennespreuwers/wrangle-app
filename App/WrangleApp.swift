@@ -4,10 +4,14 @@ import SwiftUI
 
 @main
 struct WrangleApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+
     private let root: RootFeature
 
     init() {
-        self.root = RootFeature.Factory(services: .live()).make()
+        let root = RootFeature.Factory(services: .live()).make()
+        self.root = root
+        delegate.onLaunch = root.showInMenuBar
     }
 
     var body: some Scene {

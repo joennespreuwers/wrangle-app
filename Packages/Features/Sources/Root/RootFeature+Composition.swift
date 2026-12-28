@@ -1,6 +1,7 @@
 import ClipSearch
 import FolderCheck
 import JobDetail
+import MenuBar
 import Offload
 import PresetList
 import Services
@@ -28,6 +29,13 @@ public extension RootFeature.Factory {
             presetListFactory: PresetListFeature.Factory(
                 presetStore: services.presetStore,
                 driveStore: services.driveStore
+            ),
+            menuBarFactory: MenuBarFeature.Factory(
+                jobStore: services.jobStore,
+                driveStore: services.driveStore,
+                volumeAccess: services.volumeAccess,
+                fileViewer: services.fileViewer,
+                settings: services.driveSettings
             ),
             announce: services.announce
         )

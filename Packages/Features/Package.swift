@@ -27,9 +27,10 @@ let package = Package(
         .target(name: "FolderCheck", dependencies: ["DesignSystem", "Fixtures"]),
         .target(name: "ClipSearch", dependencies: ["DesignSystem", "Fixtures"]),
         .target(name: "PresetList", dependencies: ["DesignSystem", "Fixtures"]),
+        .target(name: "MenuBar", dependencies: ["DesignSystem", "Fixtures"]),
         .target(
             name: "Root",
-            dependencies: ["ClipSearch", "FolderCheck", "JobDetail", "Offload", "PresetList", "Services"]
+            dependencies: ["ClipSearch", "FolderCheck", "JobDetail", "MenuBar", "Offload", "PresetList", "Services"]
         ),
 
         // Development tools: never part of the app
@@ -44,6 +45,7 @@ let package = Package(
         .testTarget(name: "FolderCheckTests", dependencies: ["FolderCheck"]),
         .testTarget(name: "ClipSearchTests", dependencies: ["ClipSearch"]),
         .testTarget(name: "PresetListTests", dependencies: ["PresetList"]),
+        .testTarget(name: "MenuBarTests", dependencies: ["MenuBar"]),
         .testTarget(name: "RootTests", dependencies: ["Root"])
     ],
     swiftLanguageModes: [.v6]

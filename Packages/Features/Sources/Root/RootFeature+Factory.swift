@@ -2,6 +2,7 @@ import ClipSearch
 import Core
 import FolderCheck
 import JobDetail
+import MenuBar
 import Offload
 import PresetList
 
@@ -14,6 +15,7 @@ public extension RootFeature {
         private let folderCheckFactory: FolderCheckFeature.Factory
         private let clipSearchFactory: ClipSearchFeature.Factory
         private let presetListFactory: PresetListFeature.Factory
+        private let menuBarFactory: MenuBarFeature.Factory
         private let announce: @Sendable (JobAnnouncement) async -> Void
 
         public init(
@@ -24,6 +26,7 @@ public extension RootFeature {
             folderCheckFactory: FolderCheckFeature.Factory,
             clipSearchFactory: ClipSearchFeature.Factory,
             presetListFactory: PresetListFeature.Factory,
+            menuBarFactory: MenuBarFeature.Factory,
             announce: @escaping @Sendable (JobAnnouncement) async -> Void
         ) {
             self.engineMonitor = engineMonitor
@@ -33,6 +36,7 @@ public extension RootFeature {
             self.folderCheckFactory = folderCheckFactory
             self.clipSearchFactory = clipSearchFactory
             self.presetListFactory = presetListFactory
+            self.menuBarFactory = menuBarFactory
             self.announce = announce
         }
 
@@ -46,6 +50,7 @@ public extension RootFeature {
                     folderCheckFactory: folderCheckFactory,
                     clipSearchFactory: clipSearchFactory,
                     presetListFactory: presetListFactory,
+                    menuBarFactory: menuBarFactory,
                     announce: announce
                 )
             )

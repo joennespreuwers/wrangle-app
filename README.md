@@ -12,6 +12,7 @@ It's a native interface for [wrangle](https://github.com/joennespreuwers/wrangle
 - **Offload** a card or folder to several drives in one go. Before anything is written, it shows the exact folders, and any problem with the card or drives.
 - **Follow** each offload live: stage, speed, time left, and a drive that slows down or drops out.
 - **Safe to format, or not**, with every reason. That verdict only ever comes from the engine, for a run that has ended.
+- **From the menu bar**: plug in a card, and a panel says whether it's copied yet. Make the folders for a new project, copy to your working and backup drives, and eject the card when it's safe.
 - **Pause and resume**, also after a crash, an unplugged drive, or a card that came back as `NO NAME 1`.
 - **Check a copy** later, by comparing a folder with its ASC MHL.
 - **Find clips** in every offload you ever did, also on drives that aren't connected.

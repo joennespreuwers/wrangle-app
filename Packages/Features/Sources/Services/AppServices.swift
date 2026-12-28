@@ -10,6 +10,8 @@ public struct AppServices: Sendable {
     package let folderCheckStore: FolderCheckStore
     package let clipCatalog: ClipCatalog
     package let fileViewer: FileViewer
+    package let volumeAccess: VolumeAccess
+    package let driveSettings: DriveSettings
     package let announce: @Sendable (JobAnnouncement) async -> Void
 
     init(engine: Engine, announce: @escaping @Sendable (JobAnnouncement) async -> Void) {
@@ -20,6 +22,8 @@ public struct AppServices: Sendable {
         self.folderCheckStore = engine
         self.clipCatalog = engine
         self.fileViewer = WorkspaceFileViewer()
+        self.volumeAccess = LocalVolumeAccess()
+        self.driveSettings = StoredDriveSettings()
         self.announce = announce
     }
 

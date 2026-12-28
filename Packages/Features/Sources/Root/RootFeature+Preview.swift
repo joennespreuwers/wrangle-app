@@ -4,6 +4,7 @@ import Core
 import Fixtures
 import FolderCheck
 import JobDetail
+import MenuBar
 import Offload
 import PresetList
 import SwiftUI
@@ -22,6 +23,7 @@ extension RootFeature.Factory {
             folderCheckFactory: .preview(),
             clipSearchFactory: .preview(),
             presetListFactory: .preview(),
+            menuBarFactory: .preview(jobStore: jobStore),
             announce: announce
         )
     }

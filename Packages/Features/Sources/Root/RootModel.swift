@@ -2,6 +2,7 @@ import ClipSearch
 import Core
 import FolderCheck
 import JobDetail
+import MenuBar
 import Observation
 import Offload
 import PresetList
@@ -33,6 +34,12 @@ final class RootModel {
         }
     )
 
+    @ObservationIgnored private(set) lazy var menuBar: MenuBarFeature = menuBarFactory.make(
+        onOpenJob: { [weak self] id in
+            self?.selection = .job(id)
+        }
+    )
+
     let folderCheck: FolderCheckFeature
     let presetList: PresetListFeature
 
@@ -43,6 +50,7 @@ final class RootModel {
     private let offloadFactory: OffloadFeature.Factory
     private let jobDetailFactory: JobDetailFeature.Factory
     private let clipSearchFactory: ClipSearchFeature.Factory
+    private let menuBarFactory: MenuBarFeature.Factory
     private let announce: @Sendable (JobAnnouncement) async -> Void
 
     nonisolated init(
@@ -53,6 +61,7 @@ final class RootModel {
         folderCheckFactory: FolderCheckFeature.Factory,
         clipSearchFactory: ClipSearchFeature.Factory,
         presetListFactory: PresetListFeature.Factory,
+        menuBarFactory: MenuBarFeature.Factory,
         announce: @escaping @Sendable (JobAnnouncement) async -> Void
     ) {
         self.engineMonitor = engineMonitor
@@ -62,6 +71,7 @@ final class RootModel {
         self.folderCheck = folderCheckFactory.make()
         self.clipSearchFactory = clipSearchFactory
         self.presetList = presetListFactory.make()
+        self.menuBarFactory = menuBarFactory
         self.announce = announce
     }
 

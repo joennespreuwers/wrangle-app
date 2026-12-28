@@ -14,6 +14,13 @@ public struct RootFeature: Identifiable, Hashable, Sendable {
         model.selection = .offload
     }
 
+    /// Follows cards and offloads from the menu bar, also when the window is closed.
+    @MainActor
+    public func showInMenuBar() {
+        model.start()
+        model.menuBar.show()
+    }
+
     // MARK: - Rendering
 
     @MainActor
